@@ -180,7 +180,7 @@ export const autoPost = async (item: ScheduleItem, event: IpcMainEvent) => {
                 reportName: item.reportName,
                 id: profile.profile_id,
                 isAuto: true,
-                lang: item.lang as 'vi' | 'en',
+                lang: item.lang,
                 isTag: item.isTag,
               }, event);
               sendLog(event, {

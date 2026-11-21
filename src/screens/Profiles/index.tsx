@@ -506,6 +506,8 @@ const Profiles = () => {
                       options={[
                         { value: 'vi', label: 'Vietnamese' },
                         { value: 'en', label: 'English' },
+                        { value: 'it', label: 'Italy' },
+                        { value: 'es', label: 'Tây Ban Nha' },
                       ]}
                     />
                   </div>

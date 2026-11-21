@@ -42,8 +42,36 @@ export const getProfiles = async (group_id: number, pagination: Pagination = def
   }
 }
 
-const getGroupList = () => {
-  return axios.post(`/api/v2/group-list`, { page: 1, limit: 1000 })
+const GROUP_PAGE_LIMIT = 10
+
+const getGroupListPage = (page: number, limit = GROUP_PAGE_LIMIT) => {
+  return axios.post(`/api/v2/group-list`, { page, limit })
+}
+
+/** Gọi /api/v2/group-list đến hết data, mỗi lần limit = 10 */
+const getGroupList = async () => {
+  let page = 1
+  const first = await getGroupListPage(page)
+  const total: number = Number(first?.data?.data?.total) || 0
+  const items: any[] = [...(first?.data?.data?.data || [])]
+  let lastCount = items.length
+
+  while (lastCount >= GROUP_PAGE_LIMIT && items.length < total) {
+    page += 1
+    const res = await getGroupListPage(page)
+    const rows: any[] = res?.data?.data?.data || []
+    lastCount = rows.length
+    if (!rows.length) break
+    items.push(...rows)
+  }
+
+  return {
+    ...first,
+    data: {
+      ...first.data,
+      data: { ...first.data?.data, total, data: items }
+    }
+  }
 }
 
 const clearProfileCache = (profile_id: number) => {

@@ -970,6 +970,13 @@ export const uploadMedia = async ({
 }
 
 
+const LINK_PREFIX: Record<Lang, string> = {
+  vi: 'Mua ở đây: ',
+  en: 'Product link 👉 ',
+  it: 'Link prodotto 👉 ',
+  es: 'Enlace del producto 👉 ',
+};
+
 export interface ClickEditLatestPostButtonParams {
   ws: string,
   username: string,
@@ -1094,7 +1101,7 @@ export const clickEditLatestPostButton = async ({
     if (mode === 'default') {
       linkPost = `${cutSexyLink()}`;
     } else {
-      const prefix = lang === 'vi' ? 'Mua ở đây: ' : 'Product link 👉 ';
+      const prefix = LINK_PREFIX[lang] || LINK_PREFIX.en;
       const link = getRandomLink(folder);
       if (!link) {
         throw new Error('Không tìm thấy link sản phẩm, vui lòng thêm link mới');

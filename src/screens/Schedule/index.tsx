@@ -12,7 +12,7 @@ import { useGetGroupList } from '@/services/profiles';
 import moment from 'moment';
 import Switch from '@/components/Switch';
 
-export type Lang = 'vi' | 'en';
+export type Lang = 'vi' | 'en' | 'it' | 'es';
 export type ForMarket = 'shopee' | 'amz' | 'none';
 
 type ScheduleTime = {
@@ -394,6 +394,8 @@ const ScheduleModal = () => {
                     options={[
                       { label: 'English', value: 'en' },
                       { label: 'Vietnamese', value: 'vi' },
+                      { label: 'Italy', value: 'it' },
+                      { label: 'Tây Ban Nha', value: 'es' },
                     ]}
                     label="Language"
                     icon="fa-solid fa-language"

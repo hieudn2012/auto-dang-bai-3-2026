@@ -66,10 +66,25 @@ export interface ProxyInfo {
   proxy_password: string;
 }
 
-// get group list
+// get group list — gom đủ trang, mỗi lần limit = 10
 export const getGroupList = async (): Promise<Group[]> => {
-  const response = await axios.post(`${BASE_URL}/api/v2/group-list`, PAGINATIONS);
-  return get(response, 'data.data.data', []);
+  const limit = 10;
+  let page = 1;
+  const first = await axios.post(`${BASE_URL}/api/v2/group-list`, { page, limit });
+  const total = Number(get(first, 'data.data.total', 0)) || 0;
+  const items: Group[] = [...(get(first, 'data.data.data', []) as Group[])];
+  let lastCount = items.length;
+
+  while (lastCount >= limit && items.length < total) {
+    page += 1;
+    const res = await axios.post(`${BASE_URL}/api/v2/group-list`, { page, limit });
+    const rows = get(res, 'data.data.data', []) as Group[];
+    lastCount = rows.length;
+    if (!rows.length) break;
+    items.push(...rows);
+  }
+
+  return items;
 };
 
 // /api/v2/profile-open
