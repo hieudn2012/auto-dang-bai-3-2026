@@ -27,7 +27,7 @@ import { bulkToggleDismissButton } from './features/instagram'
 import { registerNewAccounts } from './features/register'
 import { sendMessage } from './features/event'
 import { createEmptyProduct, getProductFolder, saveProduct } from './features/product'
-import { captureProductImage, getAffAmzLink } from './features/amz'
+import { captureProductImage, getAffAmzLink, getOriginalLink } from './features/amz'
 import { generateCaptions } from './features/gemini'
 import { getAllFolder, moveDataToFolder } from './features/foder'
 import { init } from './init'
@@ -236,6 +236,10 @@ handle(InvokeChannel.GET_PRODUCT_FOLDER, async (_event, folderPath) => {
 handle(InvokeChannel.GET_AFF_AMZ_LINK, async (_event, params) => {
   const linkMode = params.linkMode || 'amz';
   return linkMode === 'shopee' ? getAffShopeeLink(params) : getAffAmzLink(params);
+})
+
+handle(InvokeChannel.GET_ORIGINAL_LINK, async (_event, params) => {
+  return getOriginalLink(params);
 })
 
 handle(InvokeChannel.GENERATE_CAPTIONS, async (_event, data) => {

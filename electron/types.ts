@@ -84,6 +84,7 @@ export enum InvokeChannel {
   FETCH_TWO_FA_TOKEN = 'fetch-two-fa-token',
   SCAN_BUILD_VIDEOS = 'scan-build-videos',
   BUILD_VIDEOS = 'build-videos',
+  GET_ORIGINAL_LINK = 'get-original-link',
 }
 
 export type MainConfig = {

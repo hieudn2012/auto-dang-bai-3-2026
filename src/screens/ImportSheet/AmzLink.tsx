@@ -15,7 +15,8 @@ const AmzLink = () => {
       links: links.trim().split('\n'),
       numberToGet: 20,
       linkMode: 'amz',
-      isGlobal: false
+      isGlobal: false,
+      linkType: 'short',
     });
     setResult(res);
   };

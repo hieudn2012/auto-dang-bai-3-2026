@@ -34,13 +34,6 @@ const getRouters = (flags: Flags) => {
   }
 
   result.push({
-    path: routerPath.android_manage,
-    name: 'Android',
-    icon: <i className="fab fa-android"></i>,
-    description: 'Quản lý Android'
-  });
-
-  result.push({
     path: routerPath.build_videos,
     name: 'Build videos',
     icon: <i className="fa-solid fa-film"></i>,

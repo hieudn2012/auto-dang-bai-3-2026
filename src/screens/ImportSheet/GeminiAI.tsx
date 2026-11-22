@@ -37,11 +37,14 @@ const GeminiAI = () => {
   const [linkMode, setLinkMode] = useState<'amz' | 'shopee'>('amz');
   const [isViewImg, setIsViewImg] = useState(false);
   const [isGlobal, setIsGlobal] = useState(false);
+  const [linkType, setLinkType] = useState<'full' | 'short'>('short');
+  const [numberToGet, setNumberToGet] = useState(20);
+  const [isGettingOriginal, setIsGettingOriginal] = useState(false);
 
   const rowRefs = items.reduce((acc, _, index) => {
     acc[index] = React.createRef();
     return acc;
-  }, {} as { [key: number]: React.RefObject<{ handleGenerate: (folder: string) => Promise<void>, handleGetLinks: () => Promise<void> }> });
+  }, {} as { [key: number]: React.RefObject<{ handleGenerate: (folder: string) => Promise<void>, handleGetLinks: () => Promise<string | void>, moveLinks: (data: string) => Promise<void> }> });
   const { mainConfig } = useMainConfig();
   const prompts = mainConfig?.gemini?.propmts || [];
 
@@ -96,13 +99,34 @@ const GeminiAI = () => {
     for (const index of indexSelected) {
       const ref = rowRefs[index];
       if (ref && ref.current) {
-        await ref.current.handleGetLinks();
-        await wait(2000);
-        const buttonMoveLinks = document.getElementById(`move-links-btn-${index}`);
-        if (buttonMoveLinks) {
-          buttonMoveLinks.click();
+        const result = await ref.current.handleGetLinks();
+        if (result?.trim()) {
+          await ref.current.moveLinks(result);
         }
       }
+    }
+  }
+
+  const handleBulkGetOriginalLink = async () => {
+    try {
+      setIsGettingOriginal(true);
+      const folders = indexSelected.map(index => items[index].path);
+      const results = await windowInstance.api.getOriginalLink({ ws, folders });
+      setItems(prev => prev.map(item => {
+        const found = results.find(result => result.folder === item.path && result.link);
+        return found ? { ...item, defaultLink: found.link } : item;
+      }));
+      const failed = results.filter(result => result.error);
+      if (failed.length) {
+        toast.error(failed.map(result => result.error).join('\n'));
+      }
+      if (results.some(result => result.link)) {
+        toast.success('Đã lấy link gốc');
+      }
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setIsGettingOriginal(false);
     }
   }
 
@@ -215,6 +239,28 @@ const GeminiAI = () => {
           >
             <i className="fas fa-robot"></i>
           </Button>
+          <label className="flex items-center gap-2 mb-4 text-sm text-gray-700 dark:text-gray-300">
+            Loại link
+            <select
+              value={linkType}
+              onChange={(e) => setLinkType(e.target.value as 'full' | 'short')}
+              className="px-2 py-2 rounded border border-gray-300 bg-white dark:bg-gray-800 dark:text-gray-100 dark:border-gray-600"
+            >
+              <option value="short">Short Link</option>
+              <option value="full">Full Link</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2 mb-4 text-sm text-gray-700 dark:text-gray-300">
+            Số link
+            <input
+              type="number"
+              min={1}
+              value={numberToGet}
+              onChange={(e) => setNumberToGet(Number(e.target.value))}
+              title="Số link cần tạo"
+              className="w-20 px-2 py-2 rounded border border-gray-300 bg-white dark:bg-gray-800 dark:text-gray-100 dark:border-gray-600"
+            />
+          </label>
           <Button
             className="px-4 py-2 mb-4 bg-green-500 hover:bg-green-600 text-white rounded"
             onClick={handleBulkGetLinks}
@@ -222,6 +268,15 @@ const GeminiAI = () => {
             tooltip="Get Links for selected folders"
           >
             <i className="fas fa-link"></i>
+          </Button>
+          <Button
+            className="px-4 py-2 mb-4 bg-teal-500 hover:bg-teal-600 text-white rounded"
+            onClick={handleBulkGetOriginalLink}
+            disabled={indexSelected.length === 0 || !ws}
+            loading={isGettingOriginal}
+            tooltip="Get original link for selected folders"
+          >
+            <i className="fas fa-arrow-rotate-left"></i>
           </Button>
           <Button
             className="px-4 py-2 mb-4 bg-purple-500 hover:bg-purple-600 text-white rounded"
@@ -287,6 +342,8 @@ const GeminiAI = () => {
               isViewImg={isViewImg}
               isMapping={item.isMapping}
               isGlobal={isGlobal}
+              linkType={linkType}
+              numberToGet={numberToGet}
             />
           ))}
 
@@ -313,6 +370,8 @@ interface RowProps {
   isViewImg: boolean;
   isMapping: boolean;
   isGlobal: boolean;
+  linkType: 'full' | 'short';
+  numberToGet: number;
 }
 
 const Row = forwardRef(({
@@ -332,11 +391,17 @@ const Row = forwardRef(({
   isViewImg,
   isMapping,
   isGlobal,
+  linkType,
+  numberToGet,
 }: RowProps, ref) => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isGettingLinks, setIsGettingLinks] = useState(false);
   const [text, setText] = useState('');
   const [link, setLink] = useState(defaultLink);
+
+  useEffect(() => {
+    setLink(defaultLink);
+  }, [defaultLink]);
   const [links, setLinks] = useState('');
   const [isCapMoved, setIsCapMoved] = useState(false);
   const [isLinksMoved, setIsLinksMoved] = useState(false);
@@ -371,10 +436,16 @@ const Row = forwardRef(({
   };
 
   const handleGetLinks = async () => {
+    const count = Number(numberToGet);
+    if (!Number.isInteger(count) || count < 1) {
+      toast.error('Số lượng link phải là số nguyên lớn hơn 0');
+      return;
+    }
     try {
       setIsGettingLinks(true);
-      const links = await windowInstance.api.getAffAmzLink({ links: [link], ws, numberToGet: 20, linkMode, isGlobal });
-      setLinks(links);
+      const result = await windowInstance.api.getAffAmzLink({ links: [link], ws, numberToGet: count, linkMode, isGlobal, linkType });
+      setLinks(result);
+      return result;
     } catch (error) {
       toast.error((error as Error).message);
     } finally {
@@ -411,6 +482,7 @@ const Row = forwardRef(({
   useImperativeHandle(ref, () => ({
     handleGenerate,
     handleGetLinks,
+    moveLinks: (data: string) => handleMove({ data, folder: path, fileName: 'link.txt' }),
   }));
 
   const capColor = totalCap < 5 || totalCap !== (totalLink - 1) ? 'text-red-500' : 'text-green-500';
@@ -498,18 +570,16 @@ const Row = forwardRef(({
           >
             <i className="fas fa-robot"></i>
           </Button>
-          <div className="flex flex-col items-center gap-1">
-            <Button
-              className="px-3 py-1 text-sm bg-indigo-100 hover:bg-indigo-200 text-indigo-700 border border-indigo-200"
-              onClick={handleGetLinks}
-              tooltip="Generate links"
-              disabled={!link || isGettingLinks}
-              loading={isGettingLinks}
-              id={`get-links-btn-${numberIndex}`}
-            >
-              <i className="fas fa-wand-magic-sparkles"></i>
-            </Button>
-          </div>
+          <Button
+            className="px-3 py-1 text-sm bg-indigo-100 hover:bg-indigo-200 text-indigo-700 border border-indigo-200"
+            onClick={handleGetLinks}
+            tooltip="Generate links"
+            disabled={!link || isGettingLinks}
+            loading={isGettingLinks}
+            id={`get-links-btn-${numberIndex}`}
+          >
+            <i className="fas fa-wand-magic-sparkles"></i>
+          </Button>
 
           <Button
             className="px-3 py-1 text-sm bg-emerald-100 hover:bg-emerald-200 text-emerald-700 border border-emerald-200"
