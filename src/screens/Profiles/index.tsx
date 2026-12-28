@@ -11,7 +11,7 @@ import {
 } from "@/services/profiles";
 import { windowInstance } from "@/services/window";
 import { find, map, split } from "lodash";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "@/components/ToastContainer";
 import Input from "@/components/Input";
 import Mode from "@/components/Mode";
@@ -19,6 +19,7 @@ import LoadingWraper from "@/components/LoadingWraper";
 import { Group } from "@/components/Group";
 import ProxyModal from "./ProxyModal";
 import ProfileSettings from "./ProfileSettings";
+import FbFolderModal from "./FbFolderModal";
 import { ReportType } from "electron/features/report";
 import { DeletePostOptions } from "electron/features/threads-delete";
 import Switch from "@/components/Switch";
@@ -32,6 +33,13 @@ const shortName = (name: string) => {
   }
   return `${name.substring(0, maxLength / 2)}...${name.substring(name.length - maxLength / 2)}`;
 }
+
+const folderBaseName = (folderPath: string) => {
+  const parts = folderPath.split(/[/\\]/).filter(Boolean);
+  return parts[parts.length - 1] || folderPath;
+}
+
+const EMPTY_PROFILES: { profile_id: number; name?: string }[] = [];
 
 type UserMap = {
   [key: string]: {
@@ -89,7 +97,10 @@ const Profiles = () => {
   const [isIncludeQuote, setIsIncludeQuote] = useState(false);
   const [isTag, setIsTag] = useState(true);
   const [enableQuoteLink, setEnableQuoteLink] = useState(false);
-  const profiles = data?.data?.data?.data || [];
+  const [fbFolders, setFbFolders] = useState<Record<string, string>>({});
+  const [showFbFolderModal, setShowFbFolderModal] = useState(false);
+  const [fbFolderProfileIds, setFbFolderProfileIds] = useState<number[]>([]);
+  const profiles = data?.data?.data?.data || EMPTY_PROFILES;
 
   const handleRandomFolder = async (profile_id: number) => {
     const profile = profiles.find((p: any) => p.profile_id === profile_id);
@@ -420,6 +431,23 @@ const Profiles = () => {
     setIsIncludeQuote(isIncludeQuote);
   }
 
+  const openFbFolderModal = (ids: number[]) => {
+    if (!ids.length) {
+      toast.error('Chọn ít nhất 1 profile');
+      return;
+    }
+    setFbFolderProfileIds(ids);
+    setShowFbFolderModal(true);
+  }
+
+  const closeFbFolderModal = useCallback(() => {
+    setShowFbFolderModal(false);
+  }, []);
+
+  const handleFbFoldersSaved = useCallback((map: Record<string, string>) => {
+    setFbFolders(map);
+  }, []);
+
   useEffect(() => {
     const ipc = (window as Window & { ipcRenderer?: { on: Function; off: Function } }).ipcRenderer;
     if (!ipc?.on) return;
@@ -446,6 +474,19 @@ const Profiles = () => {
       }
     };
     loadMainConfig();
+  }, []);
+
+  useEffect(() => {
+    const loadFbFolders = async () => {
+      if (!windowInstance.api?.loadFacebookPostFolders) return;
+      try {
+        const map = await windowInstance.api.loadFacebookPostFolders();
+        setFbFolders(map || {});
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Không tải được folder Facebook');
+      }
+    };
+    loadFbFolders();
   }, []);
 
   return (
@@ -589,6 +630,15 @@ const Profiles = () => {
                   <Button onClick={() => handleBulkToggleDismissButton(selectedIds, openedList)} tooltip="Toggle Dismiss Button" className="px-2 py-1 bg-pink-500 hover:bg-pink-600 text-white text-sm">
                     <i className="fa-solid fa-hand mr-1"></i>
                     Dismiss
+                  </Button>
+                  <Button
+                    onClick={() => openFbFolderModal(selectedIds)}
+                    tooltip="Thiết lập folder Facebook"
+                    className="px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white text-sm"
+                    disabled={selectedIds.length === 0}
+                  >
+                    <i className="fa-brands fa-facebook mr-1"></i>
+                    FB Folder
                   </Button>
                 </div>
               </div>
@@ -750,6 +800,14 @@ const Profiles = () => {
                               <div className="text-gray-500 dark:text-gray-400 mt-1">
                                 {shortName(userMap?.[profile.profile_id]?.quoteName || 'N/A')}
                               </div>
+                              {fbFolders[String(profile.profile_id)] && (
+                                <div
+                                  className="text-blue-600 dark:text-blue-400 mt-1 truncate"
+                                  title={fbFolders[String(profile.profile_id)]}
+                                >
+                                  FB: {shortName(folderBaseName(fbFolders[String(profile.profile_id)]))}
+                                </div>
+                              )}
                             </div>
 
                             {/* Message */}
@@ -863,6 +921,13 @@ const Profiles = () => {
                                   <i className="fa-solid fa-trash"></i>
                                 </Button>
                                 <Button
+                                  tooltip="Thiết lập folder Facebook"
+                                  className="px-2 py-1 bg-blue-100 hover:bg-blue-200 text-blue-700 dark:bg-blue-900/40 dark:hover:bg-blue-900/60 dark:text-blue-300 text-xs"
+                                  onClick={() => openFbFolderModal([profile.profile_id])}
+                                >
+                                  <i className="fa-brands fa-facebook"></i>
+                                </Button>
+                                <Button
                                   tooltip="Copy 2FA code"
                                   className="px-2 py-1 shrink-0 bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/40 dark:hover:bg-amber-900/60 dark:text-amber-200 text-xs"
                                   onClick={async () => {
@@ -971,6 +1036,15 @@ const Profiles = () => {
       <ProfileSettings
         isOpen={showSettings}
         onClose={() => setShowSettings(false)}
+      />
+
+      <FbFolderModal
+        isOpen={showFbFolderModal}
+        onClose={closeFbFolderModal}
+        profileIds={fbFolderProfileIds}
+        profiles={profiles}
+        fbFolders={fbFolders}
+        onSaved={handleFbFoldersSaved}
       />
 
       <ProxyModal

@@ -85,6 +85,8 @@ export enum InvokeChannel {
   SCAN_BUILD_VIDEOS = 'scan-build-videos',
   BUILD_VIDEOS = 'build-videos',
   GET_ORIGINAL_LINK = 'get-original-link',
+  LOAD_FACEBOOK_POST_FOLDERS = 'load-facebook-post-folders',
+  SAVE_FACEBOOK_POST_FOLDERS = 'save-facebook-post-folders',
 }
 
 export type MainConfig = {

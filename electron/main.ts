@@ -18,7 +18,7 @@ import {
 } from './features/threads-folder'
 import { openProfile, updateProfileGroup } from './features/ixbrowser-api'
 import { checkLiveAccounts, clickEditLatestPostButton, clickPostButton, setupNewAccount, setupNewAccountMobile } from './features/threads-profile'
-import { fetchTwoFaToken, initConfigFile, loadAndroidNotes, loadMainConfig, saveAndroidNotes, saveHistoryTxt, saveMainConfig } from './features/common'
+import { fetchTwoFaToken, initConfigFile, loadAndroidNotes, loadFacebookPostFolders, loadMainConfig, saveAndroidNotes, saveFacebookPostFolders, saveHistoryTxt, saveMainConfig } from './features/common'
 import { checkValidCaptionOrLink } from './features/caption'
 import { addJobs, handleClearJob, handleGetQueue } from './features/job'
 import { deleteOldestReportNames, getReportByName, getReportNamesV2 } from './features/report'
@@ -412,6 +412,14 @@ handle(InvokeChannel.SCAN_BUILD_VIDEOS, async (_event, parentFolder: string, rea
 
 handle(InvokeChannel.BUILD_VIDEOS, async (event, params) => {
   return buildVideos(params, event);
+});
+
+handle(InvokeChannel.LOAD_FACEBOOK_POST_FOLDERS, async () => {
+  return loadFacebookPostFolders();
+});
+
+handle(InvokeChannel.SAVE_FACEBOOK_POST_FOLDERS, async (_event, entries) => {
+  return saveFacebookPostFolders(entries);
 });
 
 // Quit when all windows are closed, except on macOS. There, it's common

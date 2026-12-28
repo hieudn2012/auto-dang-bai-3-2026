@@ -219,6 +219,8 @@ type WindownInstance = typeof window & {
       reactionError?: string
       folders: BuildVideoFolder[]
     }>,
+    loadFacebookPostFolders: () => Promise<Record<string, string>>,
+    saveFacebookPostFolders: (entries: { profileId: number; folder: string }[]) => Promise<Record<string, string>>,
     buildVideos: (params: BuildVideosParams) => Promise<{
       parentFolder: string
       reactionFolder: string

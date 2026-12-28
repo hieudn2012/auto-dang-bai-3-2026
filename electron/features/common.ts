@@ -106,6 +106,10 @@ export const initConfigFile = async () => {
   if (!fs.existsSync(path.join(appConfig, 'check-views'))) {
     fs.mkdirSync(path.join(appConfig, 'check-views'));
   }
+
+  if (!fs.existsSync(path.join(appConfig, FACEBOOK_POST_FOLDERS_FILE))) {
+    fs.writeFileSync(path.join(appConfig, FACEBOOK_POST_FOLDERS_FILE), '');
+  }
 }
 
 // save history txt, add 1 line new line
@@ -135,6 +139,44 @@ export const saveReportTxt = async ({ reportName, note, id, status, username }: 
 }
 
 const ANDROID_NOTES_FILE = 'android-notes.txt';
+const FACEBOOK_POST_FOLDERS_FILE = 'facebook-post-folders.txt';
+
+/** Load Facebook post folder map from userData/facebook-post-folders.txt (lines: profile_id || folder) */
+export const loadFacebookPostFolders = async (): Promise<Record<string, string>> => {
+  const file = path.join(app.getPath('userData'), FACEBOOK_POST_FOLDERS_FILE);
+  if (!fs.existsSync(file)) return {};
+
+  const map: Record<string, string> = {};
+  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const sep = trimmed.indexOf('||');
+    if (sep < 0) continue;
+    const profileId = trimmed.slice(0, sep).trim();
+    const folder = trimmed.slice(sep + 2).trim();
+    if (profileId && folder) map[profileId] = folder;
+  }
+  return map;
+};
+
+/** Upsert profile_id || folder lines and return the full map */
+export const saveFacebookPostFolders = async (entries: { profileId: number; folder: string }[]) => {
+  const map = await loadFacebookPostFolders();
+  for (const entry of entries) {
+    const folder = (entry.folder || '').trim();
+    const key = String(entry.profileId);
+    if (!key || key === 'NaN') continue;
+    if (folder) map[key] = folder;
+  }
+
+  const file = path.join(app.getPath('userData'), FACEBOOK_POST_FOLDERS_FILE);
+  const lines = Object.entries(map)
+    .sort(([a], [b]) => Number(a) - Number(b) || a.localeCompare(b))
+    .map(([profileId, folder]) => `${profileId} || ${folder}`);
+
+  fs.writeFileSync(file, lines.join('\n') + (lines.length ? '\n' : ''), 'utf8');
+  return map;
+};
 
 /** Load android notes from userData/android-notes.txt (lines: index||note) */
 export const loadAndroidNotes = async (): Promise<Record<string, string>> => {

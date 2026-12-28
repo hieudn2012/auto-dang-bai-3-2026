@@ -141,6 +141,9 @@ contextBridge.exposeInMainWorld('api', {
   scanBuildVideos: (parentFolder: string, reactionFolder?: string) =>
     invoke(InvokeChannel.SCAN_BUILD_VIDEOS, parentFolder, reactionFolder),
   buildVideos: (params: BuildVideosParams) => invoke(InvokeChannel.BUILD_VIDEOS, params),
+  loadFacebookPostFolders: () => invoke(InvokeChannel.LOAD_FACEBOOK_POST_FOLDERS),
+  saveFacebookPostFolders: (entries: { profileId: number; folder: string }[]) =>
+    invoke(InvokeChannel.SAVE_FACEBOOK_POST_FOLDERS, entries),
 });
 
 contextBridge.exposeInMainWorld('sendToRenderer', (channel: string, data: unknown) => {
