@@ -39,6 +39,7 @@ import { changeProfileInfo, generateProfile, getProfiles } from './features/prof
 import { assignAccountsToAndroids, assignProxiesToAndroids, autoRegisterAccountsOnAndroids, closeAndroid, connectAllRunningAndroids, createPostOnAndroids, editLatestPostOnAndroids, exportAccountsFromOutput, fullSetupOnAndroids, getAndroidList, loginInstagramOnAndroids, openAndroid, openThreadsAppOnAndroids, quoteLatestPostOnAndroids, randomDeviceIdentity, randomDeviceIdentityOnAndroids, randomMuMuName, setupProxiesOnAndroids } from './features/android'
 import { checkAccountViews, getCheckViewsReport, listCheckViewsReports } from './features/check-account-views'
 import { buildVideos, scanBuildVideos } from './features/build-videos'
+import { loadFacebookScheduleHistory, prepareFacebookSchedulePost } from './features/facebook-post'
 // Suppress macOS text input context warnings
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
 
@@ -420,6 +421,14 @@ handle(InvokeChannel.LOAD_FACEBOOK_POST_FOLDERS, async () => {
 
 handle(InvokeChannel.SAVE_FACEBOOK_POST_FOLDERS, async (_event, entries) => {
   return saveFacebookPostFolders(entries);
+});
+
+handle(InvokeChannel.PREPARE_FACEBOOK_SCHEDULE_POST, async (_event, params) => {
+  return prepareFacebookSchedulePost(params);
+});
+
+handle(InvokeChannel.LOAD_FACEBOOK_SCHEDULE_HISTORY, async () => {
+  return loadFacebookScheduleHistory();
 });
 
 // Quit when all windows are closed, except on macOS. There, it's common

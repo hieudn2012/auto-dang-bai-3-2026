@@ -87,6 +87,8 @@ export enum InvokeChannel {
   GET_ORIGINAL_LINK = 'get-original-link',
   LOAD_FACEBOOK_POST_FOLDERS = 'load-facebook-post-folders',
   SAVE_FACEBOOK_POST_FOLDERS = 'save-facebook-post-folders',
+  PREPARE_FACEBOOK_SCHEDULE_POST = 'prepare-facebook-schedule-post',
+  LOAD_FACEBOOK_SCHEDULE_HISTORY = 'load-facebook-schedule-history',
 }
 
 export type MainConfig = {

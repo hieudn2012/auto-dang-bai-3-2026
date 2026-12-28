@@ -144,6 +144,14 @@ contextBridge.exposeInMainWorld('api', {
   loadFacebookPostFolders: () => invoke(InvokeChannel.LOAD_FACEBOOK_POST_FOLDERS),
   saveFacebookPostFolders: (entries: { profileId: number; folder: string }[]) =>
     invoke(InvokeChannel.SAVE_FACEBOOK_POST_FOLDERS, entries),
+  prepareFacebookSchedulePost: (params: {
+    ws: string;
+    profileId: number;
+    baseTime: string;
+    count: number;
+    intervalHours: 6 | 12 | 24;
+  }) => invoke(InvokeChannel.PREPARE_FACEBOOK_SCHEDULE_POST, params),
+  loadFacebookScheduleHistory: () => invoke(InvokeChannel.LOAD_FACEBOOK_SCHEDULE_HISTORY),
 });
 
 contextBridge.exposeInMainWorld('sendToRenderer', (channel: string, data: unknown) => {

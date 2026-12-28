@@ -20,6 +20,7 @@ import { Group } from "@/components/Group";
 import ProxyModal from "./ProxyModal";
 import ProfileSettings from "./ProfileSettings";
 import FbFolderModal from "./FbFolderModal";
+import ScheduleFacebookModal, { FacebookScheduleConfig } from "./ScheduleFacebookModal";
 import { ReportType } from "electron/features/report";
 import { DeletePostOptions } from "electron/features/threads-delete";
 import Switch from "@/components/Switch";
@@ -100,6 +101,8 @@ const Profiles = () => {
   const [fbFolders, setFbFolders] = useState<Record<string, string>>({});
   const [showFbFolderModal, setShowFbFolderModal] = useState(false);
   const [fbFolderProfileIds, setFbFolderProfileIds] = useState<number[]>([]);
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [scheduleTargets, setScheduleTargets] = useState<{ profileId: number; ws: string }[]>([]);
   const profiles = data?.data?.data?.data || EMPTY_PROFILES;
 
   const handleRandomFolder = async (profile_id: number) => {
@@ -448,6 +451,40 @@ const Profiles = () => {
     setFbFolders(map);
   }, []);
 
+  const openScheduleModal = (ids: number[]) => {
+    const targets = ids
+      .map((id) => ({ profileId: id, ws: openedList?.[id]?.ws as string }))
+      .filter((item) => !!item.ws);
+    if (!targets.length) {
+      toast.error('Profile chưa mở, chưa có ws url');
+      return;
+    }
+    setScheduleTargets(targets);
+    setShowScheduleModal(true);
+  }
+
+  const handleConfirmSchedule = async (config: FacebookScheduleConfig) => {
+    setShowScheduleModal(false);
+    for (const target of scheduleTargets) {
+      try {
+        const result = await windowInstance.api.prepareFacebookSchedulePost({
+          ws: target.ws,
+          profileId: target.profileId,
+          baseTime: config.baseTime,
+          count: config.count,
+          intervalHours: config.intervalHours,
+        });
+        console.log('[facebook-schedule]', result);
+        const successCount = result.slots.filter((slot) => slot.status === 'success').length;
+        const failedCount = result.slots.length - successCount;
+        toast.success(`Profile ${target.profileId}: ${successCount} thành công, ${failedCount} thất bại`);
+      } catch (error) {
+        console.error('[facebook-schedule]', error);
+        toast.error(error instanceof Error ? error.message : 'Đặt lịch đăng bài thất bại');
+      }
+    }
+  }
+
   useEffect(() => {
     const ipc = (window as Window & { ipcRenderer?: { on: Function; off: Function } }).ipcRenderer;
     if (!ipc?.on) return;
@@ -639,6 +676,15 @@ const Profiles = () => {
                   >
                     <i className="fa-brands fa-facebook mr-1"></i>
                     FB Folder
+                  </Button>
+                  <Button
+                    onClick={() => openScheduleModal(selectedIds)}
+                    tooltip="Đặt lịch đăng bài"
+                    className="px-2 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-sm"
+                    disabled={selectedIds.length === 0}
+                  >
+                    <i className="fa-solid fa-clock mr-1"></i>
+                    Đặt lịch
                   </Button>
                 </div>
               </div>
@@ -928,6 +974,14 @@ const Profiles = () => {
                                   <i className="fa-brands fa-facebook"></i>
                                 </Button>
                                 <Button
+                                  tooltip="Đặt lịch đăng bài"
+                                  className="px-2 py-1 bg-indigo-100 hover:bg-indigo-200 text-indigo-700 dark:bg-indigo-900/40 dark:hover:bg-indigo-900/60 dark:text-indigo-300 text-xs"
+                                  onClick={() => openScheduleModal([profile.profile_id])}
+                                  disabled={!openedList?.[profile.profile_id]?.ws}
+                                >
+                                  <i className="fa-solid fa-clock"></i>
+                                </Button>
+                                <Button
                                   tooltip="Copy 2FA code"
                                   className="px-2 py-1 shrink-0 bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/40 dark:hover:bg-amber-900/60 dark:text-amber-200 text-xs"
                                   onClick={async () => {
@@ -1036,6 +1090,13 @@ const Profiles = () => {
       <ProfileSettings
         isOpen={showSettings}
         onClose={() => setShowSettings(false)}
+      />
+
+      <ScheduleFacebookModal
+        isOpen={showScheduleModal}
+        profileIds={scheduleTargets.map((target) => target.profileId)}
+        onClose={() => setShowScheduleModal(false)}
+        onConfirm={handleConfirmSchedule}
       />
 
       <FbFolderModal

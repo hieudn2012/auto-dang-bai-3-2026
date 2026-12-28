@@ -221,6 +221,36 @@ type WindownInstance = typeof window & {
     }>,
     loadFacebookPostFolders: () => Promise<Record<string, string>>,
     saveFacebookPostFolders: (entries: { profileId: number; folder: string }[]) => Promise<Record<string, string>>,
+    prepareFacebookSchedulePost: (params: {
+      ws: string;
+      profileId: number;
+      baseTime: string;
+      count: number;
+      intervalHours: 6 | 12 | 24;
+    }) => Promise<{
+      ws: string;
+      profileId: number;
+      folder: string;
+      captionCount: number;
+      videoCount: number;
+      uploadSuccess: boolean;
+      slots: {
+        caption: string;
+        videoPath: string;
+        scheduledAt: string;
+        dateLabel: string;
+        timeLabel: string;
+        status: "success" | "failed";
+        note: string;
+      }[];
+    }>,
+    loadFacebookScheduleHistory: () => Promise<{
+      profileId: number;
+      scheduledAt: string;
+      status: "success" | "failed";
+      finishedAt: string;
+      note: string;
+    }[]>,
     buildVideos: (params: BuildVideosParams) => Promise<{
       parentFolder: string
       reactionFolder: string
