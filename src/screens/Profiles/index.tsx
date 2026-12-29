@@ -473,6 +473,7 @@ const Profiles = () => {
           baseTime: config.baseTime,
           count: config.count,
           intervalHours: config.intervalHours,
+          layout: config.layout,
         });
         console.log('[facebook-schedule]', result);
         const successCount = result.slots.filter((slot) => slot.status === 'success').length;

@@ -5,6 +5,7 @@ import puppeteer, { ElementHandle, HTTPRequest, Page } from "puppeteer";
 import { loadFacebookPostFolders, waitRandom } from "./common";
 
 export type FacebookScheduleInterval = 6 | 12 | 24;
+export type FacebookScheduleLayout = 1 | 2;
 
 export type FacebookSchedulePostParams = {
   ws: string;
@@ -12,6 +13,7 @@ export type FacebookSchedulePostParams = {
   baseTime: string;
   count: number;
   intervalHours: FacebookScheduleInterval;
+  layout: FacebookScheduleLayout;
 };
 
 export type FacebookScheduleSlot = {
@@ -51,6 +53,9 @@ type VideoUploadRequest = {
 
 const VIDEO_EXT_RE = /\.mp4$/i;
 const FACEBOOK_CREATE_POST_URL = "https://www.facebook.com/post/create";
+const FACEBOOK_PROFILE_URL = "https://www.facebook.com/profile.php";
+const FACEBOOK_REEL_CAPTION_SELECTOR = 'div[role="textbox"][contenteditable="true"][aria-label="Describe your reel..."]';
+const FACEBOOK_NEXT_BUTTON_SELECTOR = 'div[role="button"][aria-label="Next" i]';
 const FACEBOOK_VIDEO_INPUT_SELECTOR = 'input[type="file"][accept*="video/mp4"]';
 const FACEBOOK_OPTION_SWITCH_SELECTOR = 'input[type="checkbox"][role="switch"][dir="ltr"][aria-hidden="true"][tabindex="-1"][aria-checked="false"]:not([data-auto-logging-id])';
 const FACEBOOK_DATE_SELECTOR = 'input[role="combobox"][aria-autocomplete="none"]:not([aria-haspopup="listbox"])';
@@ -143,6 +148,15 @@ const formatScheduleDate = (date: Date) => {
   return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 };
 
+const formatScheduleDateLayout2 = (date: Date) => {
+  return `${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+};
+
+const caseInsensitiveSpan = (text: string) => {
+  const lower = text.toLowerCase();
+  return `xpath///span[translate(normalize-space(.), "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")="${lower}"]`;
+};
+
 const formatScheduleTime = (date: Date) => {
   const hours24 = date.getHours();
   const period = hours24 >= 12 ? "PM" : "AM";
@@ -227,7 +241,7 @@ const waitForVideoUploadSuccess = async (uploads: Map<HTTPRequest, VideoUploadRe
   throw new Error("Timeout: chưa xác nhận upload video thành công");
 };
 
-const uploadFacebookVideo = async (page: Page, videoPath: string) => {
+const uploadFacebookVideo = async (page: Page, videoPath: string, beforeWait?: () => Promise<void>) => {
   const uploads = new Map<HTTPRequest, VideoUploadRequest>();
 
   const onRequest = (request: HTTPRequest) => {
@@ -270,6 +284,7 @@ const uploadFacebookVideo = async (page: Page, videoPath: string) => {
 
     console.log("[facebook-schedule] upload video", videoPath);
     await input.uploadFile(videoPath);
+    if (beforeWait) await beforeWait();
     await waitForVideoUploadSuccess(uploads);
   } finally {
     page.off("request", onRequest);
@@ -371,6 +386,15 @@ const scheduleFacebookPost = async (page: Page, caption: string, scheduledAt: Da
   console.log("[facebook-schedule] click Done");
   await clickLast(page, 'xpath///span[normalize-space()="Done"]', "Done");
 
+  await confirmScheduleByGraphql(page, async () => {
+    await stepDelay();
+    console.log("[facebook-schedule] click Schedule post");
+    await clickLast(page, SCHEDULE_POST_SELECTOR, "Schedule post");
+  });
+  console.log("[facebook-schedule] scheduled", { dateLabel, timeLabel });
+};
+
+const confirmScheduleByGraphql = async (page: Page, clickSchedule: () => Promise<void>) => {
   const graphqlRequests = new Map<HTTPRequest, VideoUploadRequest>();
   const onRequest = (request: HTTPRequest) => {
     const url = request.url();
@@ -395,16 +419,97 @@ const scheduleFacebookPost = async (page: Page, caption: string, scheduledAt: Da
   page.on("response", onResponse);
   page.on("requestfailed", onRequestFailed);
   try {
-    await stepDelay();
-    console.log("[facebook-schedule] click Schedule post");
-    await clickLast(page, SCHEDULE_POST_SELECTOR, "Schedule post");
+    await clickSchedule();
     await waitForGraphqlSuccess(graphqlRequests);
   } finally {
     page.off("request", onRequest);
     page.off("response", onResponse);
     page.off("requestfailed", onRequestFailed);
   }
-  console.log("[facebook-schedule] scheduled", { dateLabel, timeLabel });
+};
+
+const clickLayout2Switch = async (page: Page) => {
+  const optionSwitch = await page.evaluateHandle((selector) => {
+    const caption = document.querySelector('div[role="textbox"][aria-label="Describe your reel..."]');
+    const root = caption?.closest('[role="dialog"]') || document;
+    const matches = [...root.querySelectorAll(selector)].filter((node) => !node.hasAttribute("data-auto-logging-id"));
+    return matches[0] || null;
+  }, FACEBOOK_OPTION_SWITCH_SELECTOR);
+  const switchElement = optionSwitch.asElement();
+  if (!switchElement) {
+    throw new Error("Không tìm thấy switch bật option trong khung reel");
+  }
+  await switchElement.click();
+};
+
+const scheduleFacebookPostLayout2 = async (page: Page, caption: string, videoPath: string, scheduledAt: Date) => {
+  const dateLabel = formatScheduleDateLayout2(scheduledAt);
+  const timeLabel = formatScheduleTime(scheduledAt);
+  console.log("[facebook-schedule] layout 2", { caption, videoPath, dateLabel, timeLabel });
+
+  await stepDelay();
+  console.log("[facebook-schedule] click What's on your mind?");
+  await clickLast(page, caseInsensitiveSpan("What's on your mind?"), "What's on your mind?");
+
+  await stepDelay();
+  await uploadFacebookVideo(page, videoPath, async () => {
+    await stepDelay();
+    console.log("[facebook-schedule] click Next");
+    await clickLast(page, caseInsensitiveSpan("Next"), "Next");
+  });
+
+  await stepDelay();
+  console.log("[facebook-schedule] click Next button");
+  await clickLast(page, FACEBOOK_NEXT_BUTTON_SELECTOR, "Next");
+
+  await stepDelay();
+  console.log("[facebook-schedule] click Next button again");
+  await clickLast(page, FACEBOOK_NEXT_BUTTON_SELECTOR, "Next");
+
+  await stepDelay();
+  console.log("[facebook-schedule] focus reel caption");
+  const captionInput = await page.waitForSelector(FACEBOOK_REEL_CAPTION_SELECTOR, { timeout: 15000 });
+  if (!captionInput) {
+    throw new Error("Không tìm thấy ô caption reel");
+  }
+  await captionInput.click();
+
+  await stepDelay();
+  console.log("[facebook-schedule] type caption");
+  await typeCaptionLikeUser(page, caption);
+
+  await stepDelay();
+  console.log("[facebook-schedule] enable option");
+  await clickLayout2Switch(page);
+
+  await stepDelay();
+  console.log("[facebook-schedule] click Scheduling options");
+  await clickLast(page, caseInsensitiveSpan("Scheduling options"), "Scheduling options");
+
+  await stepDelay();
+  const dateInput = await page.waitForSelector(FACEBOOK_DATE_SELECTOR, { timeout: 15000 });
+  const timeInput = await page.waitForSelector(FACEBOOK_TIME_SELECTOR, { timeout: 15000 });
+  if (!dateInput || !timeInput) {
+    throw new Error("Không tìm thấy ô ngày hoặc giờ");
+  }
+
+  console.log("[facebook-schedule] set date", dateLabel);
+  await fillCombobox(dateInput, page, dateLabel);
+
+  await stepDelay();
+  console.log("[facebook-schedule] set time", timeLabel);
+  await fillCombobox(timeInput, page, timeLabel);
+
+  await stepDelay();
+  console.log("[facebook-schedule] click Schedule for later");
+  await clickLast(page, caseInsensitiveSpan("Schedule for later"), "Schedule for later");
+
+  await confirmScheduleByGraphql(page, async () => {
+    await stepDelay();
+    console.log("[facebook-schedule] click Schedule");
+    await clickLast(page, caseInsensitiveSpan("Schedule"), "Schedule");
+  });
+  console.log("[facebook-schedule] layout 2 scheduled", { dateLabel, timeLabel });
 };
 
 /** Map profile id to folder, upload video, then schedule the post. */
@@ -414,8 +519,9 @@ export const prepareFacebookSchedulePost = async ({
   baseTime,
   count,
   intervalHours,
+  layout,
 }: FacebookSchedulePostParams): Promise<FacebookSchedulePostPick> => {
-  console.log("[facebook-schedule] input", { ws, profileId, baseTime, count, intervalHours });
+  console.log("[facebook-schedule] input", { ws, profileId, baseTime, count, intervalHours, layout });
 
   const base = new Date(baseTime);
   if (Number.isNaN(base.getTime())) {
@@ -426,6 +532,9 @@ export const prepareFacebookSchedulePost = async ({
   }
   if (![6, 12, 24].includes(intervalHours)) {
     throw new Error("Khoảng cách chỉ nhận 6h, 12h hoặc 24h");
+  }
+  if (layout !== 1 && layout !== 2) {
+    throw new Error("Layout chỉ nhận 1 hoặc 2");
   }
 
   const folderMap = await loadFacebookPostFolders();
@@ -482,12 +591,19 @@ export const prepareFacebookSchedulePost = async ({
       });
 
       const scheduledAtIso = scheduledAt.toISOString();
+      const dateLabel = layout === 2 ? formatScheduleDateLayout2(scheduledAt) : formatScheduleDate(scheduledAt);
       const page = await browser.newPage();
       try {
-        console.log("[facebook-schedule] open page", FACEBOOK_CREATE_POST_URL);
-        await page.goto(FACEBOOK_CREATE_POST_URL, { waitUntil: "domcontentloaded", timeout: 60000 });
-        await uploadFacebookVideo(page, videoPath);
-        await scheduleFacebookPost(page, caption, scheduledAt);
+        if (layout === 2) {
+          console.log("[facebook-schedule] open page", FACEBOOK_PROFILE_URL);
+          await page.goto(FACEBOOK_PROFILE_URL, { waitUntil: "domcontentloaded", timeout: 60000 });
+          await scheduleFacebookPostLayout2(page, caption, videoPath, scheduledAt);
+        } else {
+          console.log("[facebook-schedule] open page", FACEBOOK_CREATE_POST_URL);
+          await page.goto(FACEBOOK_CREATE_POST_URL, { waitUntil: "domcontentloaded", timeout: 60000 });
+          await uploadFacebookVideo(page, videoPath);
+          await scheduleFacebookPost(page, caption, scheduledAt);
+        }
         await appendFacebookScheduleHistory({
           profileId,
           scheduledAt: scheduledAtIso,
@@ -499,7 +615,7 @@ export const prepareFacebookSchedulePost = async ({
           caption,
           videoPath,
           scheduledAt: scheduledAtIso,
-          dateLabel: formatScheduleDate(scheduledAt),
+          dateLabel,
           timeLabel: formatScheduleTime(scheduledAt),
           status: "success",
           note: "",
@@ -518,7 +634,7 @@ export const prepareFacebookSchedulePost = async ({
           caption,
           videoPath,
           scheduledAt: scheduledAtIso,
-          dateLabel: formatScheduleDate(scheduledAt),
+          dateLabel,
           timeLabel: formatScheduleTime(scheduledAt),
           status: "failed",
           note,

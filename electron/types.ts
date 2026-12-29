@@ -123,6 +123,7 @@ export type MainConfig = {
   }
   buildVideosDir?: string
   reactionVideosDir?: string
+  facebookScheduleLayout?: 1 | 2
 }
 
 export type History = {

@@ -150,6 +150,7 @@ contextBridge.exposeInMainWorld('api', {
     baseTime: string;
     count: number;
     intervalHours: 6 | 12 | 24;
+    layout: 1 | 2;
   }) => invoke(InvokeChannel.PREPARE_FACEBOOK_SCHEDULE_POST, params),
   loadFacebookScheduleHistory: () => invoke(InvokeChannel.LOAD_FACEBOOK_SCHEDULE_HISTORY),
 });

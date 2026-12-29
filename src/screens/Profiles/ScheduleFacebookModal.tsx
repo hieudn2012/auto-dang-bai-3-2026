@@ -18,6 +18,7 @@ export type FacebookScheduleConfig = {
   baseTime: string;
   count: number;
   intervalHours: 6 | 12 | 24;
+  layout: 1 | 2;
 };
 
 type ScheduleFacebookModalProps = {
@@ -41,6 +42,7 @@ const ScheduleFacebookModal = ({
   const [baseTime, setBaseTime] = useState(() => toDateTimeLocal(new Date()));
   const [count, setCount] = useState("1");
   const [intervalHours, setIntervalHours] = useState<6 | 12 | 24>(12);
+  const [layout, setLayout] = useState<1 | 2>(1);
   const [history, setHistory] = useState<ScheduleHistoryItem[]>([]);
   const profileKey = profileIds.join(",");
 
@@ -59,6 +61,23 @@ const ScheduleFacebookModal = ({
     };
     load().catch(() => setHistory([]));
   }, [isOpen, profileKey]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const loadLayout = async () => {
+      if (!windowInstance.api?.loadMainConfig) return;
+      const config = await windowInstance.api.loadMainConfig();
+      if (config?.facebookScheduleLayout === 1 || config?.facebookScheduleLayout === 2) {
+        setLayout(config.facebookScheduleLayout);
+      }
+    };
+    loadLayout().catch(() => {});
+  }, [isOpen]);
+
+  const handleLayoutChange = (nextLayout: 1 | 2) => {
+    setLayout(nextLayout);
+    windowInstance.api.saveMainConfig({ facebookScheduleLayout: nextLayout });
+  };
 
   const preview = useMemo(() => {
     const base = new Date(baseTime);
@@ -79,7 +98,7 @@ const ScheduleFacebookModal = ({
       toast.error("Số lần phải lớn hơn 0");
       return;
     }
-    onConfirm({ baseTime, count: times, intervalHours });
+    onConfirm({ baseTime, count: times, intervalHours, layout });
   };
 
   return (
@@ -104,6 +123,17 @@ const ScheduleFacebookModal = ({
             value={count}
             onChange={(event) => setCount(event.target.value)}
           />
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Layout</label>
+            <Select
+              value={layout}
+              onChange={(event) => handleLayoutChange(Number(event.target.value) as 1 | 2)}
+              options={[
+                { value: 1, label: "Layout 1" },
+                { value: 2, label: "Layout 2" },
+              ]}
+            />
+          </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Khoảng cách</label>
             <Select

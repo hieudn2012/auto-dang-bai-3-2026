@@ -227,6 +227,7 @@ type WindownInstance = typeof window & {
       baseTime: string;
       count: number;
       intervalHours: 6 | 12 | 24;
+      layout: 1 | 2;
     }) => Promise<{
       ws: string;
       profileId: number;
