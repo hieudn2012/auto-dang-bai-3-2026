@@ -481,6 +481,7 @@ const Profiles = () => {
       } catch (error) {
         console.error('[facebook-schedule]', error);
         toast.error(error instanceof Error ? error.message : 'Đặt lịch đăng bài thất bại');
+        break;
       }
     }
   }

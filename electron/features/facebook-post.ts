@@ -53,11 +53,13 @@ const VIDEO_EXT_RE = /\.mp4$/i;
 const FACEBOOK_CREATE_POST_URL = "https://www.facebook.com/post/create";
 const FACEBOOK_VIDEO_INPUT_SELECTOR = 'input[type="file"][accept*="video/mp4"]';
 const FACEBOOK_OPTION_SWITCH_SELECTOR = 'input[type="checkbox"][role="switch"][dir="ltr"][aria-hidden="true"][tabindex="-1"][aria-checked="false"]:not([data-auto-logging-id])';
+const FACEBOOK_DATE_SELECTOR = 'input[role="combobox"][aria-autocomplete="none"]:not([aria-haspopup="listbox"])';
+const FACEBOOK_TIME_SELECTOR = 'input[role="combobox"][aria-autocomplete="none"][aria-haspopup="listbox"][autocomplete="off"]';
 const UPLOAD_CHECK_INTERVAL_MS = 3000;
 const UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
 const GRAPHQL_TIMEOUT_MS = 3 * 60 * 1000;
 const SCHEDULE_HISTORY_FILE = "facebook-schedule-history.txt";
-const SCHEDULE_POST_SELECTOR = 'div[role="button"][aria-label="Schedule Post"]';
+const SCHEDULE_POST_SELECTOR = 'xpath///span[translate(normalize-space(), "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")="schedule post"]';
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const stepDelay = () => waitRandom(2000, 4000);
@@ -142,9 +144,11 @@ const formatScheduleDate = (date: Date) => {
 };
 
 const formatScheduleTime = (date: Date) => {
-  const hours = String(date.getHours()).padStart(2, "0");
+  const hours24 = date.getHours();
+  const period = hours24 >= 12 ? "PM" : "AM";
+  const hours12 = hours24 % 12 || 12;
   const minutes = String(date.getMinutes()).padStart(2, "0");
-  return `${hours}:${minutes}`;
+  return `${hours12}:${minutes} ${period}`;
 };
 
 const splitCaptions = (raw: string) => {
@@ -348,18 +352,13 @@ const scheduleFacebookPost = async (page: Page, caption: string, scheduledAt: Da
   await clickLast(page, 'xpath///span[normalize-space()="Schedule"]', "Schedule");
 
   await stepDelay();
-  await page.waitForSelector('input[role="combobox"]', { timeout: 15000 });
-  const comboboxes = await page.$$('input[role="combobox"]');
-  const comboValues = await Promise.all(
-    comboboxes.map((input) => input.evaluate((node) => (node as HTMLInputElement).value || "")),
-  );
-  const timeIndex = comboValues.findIndex((value) => /^\d{1,2}:\d{2}$/.test(value.trim()));
-  const dateIndex = comboValues.findIndex((value, index) => index !== timeIndex && value.trim().length > 0);
-  const dateInput = comboboxes[dateIndex >= 0 ? dateIndex : 0];
-  const timeInput = comboboxes[timeIndex >= 0 ? timeIndex : 1];
+  const dateInput = await page.waitForSelector(FACEBOOK_DATE_SELECTOR, { timeout: 15000 });
+  const timeInput = await page.waitForSelector(FACEBOOK_TIME_SELECTOR, { timeout: 15000 });
   if (!dateInput || !timeInput) {
     throw new Error("Không tìm thấy ô ngày hoặc giờ");
   }
+  const timeValue = await timeInput.evaluate((node) => (node as HTMLInputElement).value || "");
+  console.log("[facebook-schedule] time field", timeValue);
 
   console.log("[facebook-schedule] set date", dateLabel);
   await fillCombobox(dateInput, page, dateLabel);
@@ -397,8 +396,8 @@ const scheduleFacebookPost = async (page: Page, caption: string, scheduledAt: Da
   page.on("requestfailed", onRequestFailed);
   try {
     await stepDelay();
-    console.log("[facebook-schedule] click Schedule Post");
-    await clickLast(page, SCHEDULE_POST_SELECTOR, "Schedule Post");
+    console.log("[facebook-schedule] click Schedule post");
+    await clickLast(page, SCHEDULE_POST_SELECTOR, "Schedule post");
     await waitForGraphqlSuccess(graphqlRequests);
   } finally {
     page.off("request", onRequest);
@@ -524,6 +523,7 @@ export const prepareFacebookSchedulePost = async ({
           status: "failed",
           note,
         });
+        throw error instanceof Error ? error : new Error(note);
       } finally {
         await page.close().catch(() => {});
         console.log("[facebook-schedule] closed tab", { index: index + 1 });
