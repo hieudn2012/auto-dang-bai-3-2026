@@ -144,6 +144,8 @@ contextBridge.exposeInMainWorld('api', {
   loadFacebookPostFolders: () => invoke(InvokeChannel.LOAD_FACEBOOK_POST_FOLDERS),
   saveFacebookPostFolders: (entries: { profileId: number; folder: string }[]) =>
     invoke(InvokeChannel.SAVE_FACEBOOK_POST_FOLDERS, entries),
+  randomFacebookPostFolder: (exclude: string[] = [], profileId?: number) =>
+    invoke(InvokeChannel.RANDOM_FACEBOOK_POST_FOLDER, exclude, profileId),
   prepareFacebookSchedulePost: (params: {
     ws: string;
     profileId: number;

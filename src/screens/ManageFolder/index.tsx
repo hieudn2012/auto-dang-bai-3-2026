@@ -17,6 +17,7 @@ const ManageFolder = () => {
   const [activeTab, setActiveTab] = useState('global');
   const [propmts, setPrompts] = useState<{ label: string, value: string }[]>([]);
   const [quoteWorkingDir, setQuoteWorkingDir] = useState('');
+  const [facebookFolderRoot, setFacebookFolderRoot] = useState('');
 
   const handleOpenWorkingFolder = async () => {
     const folderPath = await windowInstance.api.openDialogFolder();
@@ -33,11 +34,18 @@ const ManageFolder = () => {
     setProfileFolder(folderPath);
   }
 
+  const handleOpenFacebookFolderRoot = async () => {
+    const folderPath = await windowInstance.api.openDialogFolder();
+    if (!folderPath) return;
+    setFacebookFolderRoot(folderPath);
+  }
+
   const handleSaveMainConfig = async () => {
     await windowInstance.api.saveMainConfig({
       workingDir: workingFolder,
       profileDir: profileFolder,
       quoteWorkingDir,
+      facebookFolderRoot,
       proxy,
       gemini: {
         apiKey: geminiApiKey,
@@ -54,6 +62,7 @@ const ManageFolder = () => {
     setWorkingFolder(config?.workingDir || '');
     setProfileFolder(config?.profileDir || '');
     setQuoteWorkingDir(config?.quoteWorkingDir || '');
+    setFacebookFolderRoot(config?.facebookFolderRoot || '');
     setProxy(config?.proxy || '');
     setGeminiApiKey(config?.gemini?.apiKey || '');
     setLang(config?.gemini?.lang || '');
@@ -115,6 +124,9 @@ const ManageFolder = () => {
                 quoteWorkingDir={quoteWorkingDir}
                 setQuoteWorkingDir={setQuoteWorkingDir}
                 onChangeQuoteWorkingDir={handleOpenQuoteWorkingDir}
+                facebookFolderRoot={facebookFolderRoot}
+                setFacebookFolderRoot={setFacebookFolderRoot}
+                onChangeFacebookFolderRoot={handleOpenFacebookFolderRoot}
               />
             )}
 

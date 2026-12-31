@@ -18,7 +18,7 @@ import {
 } from './features/threads-folder'
 import { openProfile, updateProfileGroup } from './features/ixbrowser-api'
 import { checkLiveAccounts, clickEditLatestPostButton, clickPostButton, setupNewAccount, setupNewAccountMobile } from './features/threads-profile'
-import { fetchTwoFaToken, initConfigFile, loadAndroidNotes, loadFacebookPostFolders, loadMainConfig, saveAndroidNotes, saveFacebookPostFolders, saveHistoryTxt, saveMainConfig } from './features/common'
+import { fetchTwoFaToken, initConfigFile, loadAndroidNotes, loadFacebookPostFolders, loadMainConfig, randomFacebookPostFolder, saveAndroidNotes, saveFacebookPostFolders, saveHistoryTxt, saveMainConfig } from './features/common'
 import { checkValidCaptionOrLink } from './features/caption'
 import { addJobs, handleClearJob, handleGetQueue } from './features/job'
 import { deleteOldestReportNames, getReportByName, getReportNamesV2 } from './features/report'
@@ -421,6 +421,10 @@ handle(InvokeChannel.LOAD_FACEBOOK_POST_FOLDERS, async () => {
 
 handle(InvokeChannel.SAVE_FACEBOOK_POST_FOLDERS, async (_event, entries) => {
   return saveFacebookPostFolders(entries);
+});
+
+handle(InvokeChannel.RANDOM_FACEBOOK_POST_FOLDER, async (_event, exclude, profileId) => {
+  return randomFacebookPostFolder(exclude, profileId);
 });
 
 handle(InvokeChannel.PREPARE_FACEBOOK_SCHEDULE_POST, async (_event, params) => {

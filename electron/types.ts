@@ -89,6 +89,7 @@ export enum InvokeChannel {
   SAVE_FACEBOOK_POST_FOLDERS = 'save-facebook-post-folders',
   PREPARE_FACEBOOK_SCHEDULE_POST = 'prepare-facebook-schedule-post',
   LOAD_FACEBOOK_SCHEDULE_HISTORY = 'load-facebook-schedule-history',
+  RANDOM_FACEBOOK_POST_FOLDER = 'random-facebook-post-folder',
 }
 
 export type MainConfig = {
@@ -124,6 +125,7 @@ export type MainConfig = {
   buildVideosDir?: string
   reactionVideosDir?: string
   facebookScheduleLayout?: 1 | 2
+  facebookFolderRoot?: string
 }
 
 export type History = {

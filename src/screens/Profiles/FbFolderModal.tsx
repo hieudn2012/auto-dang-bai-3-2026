@@ -10,6 +10,10 @@ const folderBaseName = (folderPath: string) => {
   return parts[parts.length - 1] || folderPath;
 };
 
+const normalizeFolderKey = (folderPath: string) => {
+  return folderPath.replace(/[\\/]+$/, "").toLowerCase();
+};
+
 const shortFolderLabel = (folderPath: string) => {
   const name = folderBaseName(folderPath);
   const maxLength = 28;
@@ -123,12 +127,57 @@ const FbFolderModal = ({
     onClose();
   };
 
+  const foldersUsedByOthers = (profileId: number, currentDrafts: FbFolderDraft[]) => {
+    const used = new Map<string, string>();
+    const draftIds = new Set(currentDrafts.map((item) => item.profileId));
+    for (const [id, folder] of Object.entries(fbFolders)) {
+      if (Number(id) === profileId || draftIds.has(Number(id)) || !folder) continue;
+      used.set(normalizeFolderKey(folder), folder);
+    }
+    for (const item of currentDrafts) {
+      if (item.profileId === profileId || !item.folder) continue;
+      used.set(normalizeFolderKey(item.folder), item.folder);
+    }
+    return used;
+  };
+
   const handlePickFolder = async (profileId: number) => {
     const folder = await windowInstance.api.openDialogFolder("directory");
     if (!folder) return;
+    if (foldersUsedByOthers(profileId, drafts).has(normalizeFolderKey(folder))) {
+      toast.error("Folder này đang được dùng cho profile khác");
+      return;
+    }
     setDrafts((prev) => prev.map((item) => (
       item.profileId === profileId ? { ...item, folder } : item
     )));
+  };
+
+  const handleRandomFolder = async (profileId: number) => {
+    try {
+      const exclude = [...foldersUsedByOthers(profileId, drafts).values()];
+      const picked = await windowInstance.api.randomFacebookPostFolder(exclude, profileId);
+      setDrafts((prev) => prev.map((item) => (
+        item.profileId === profileId ? { ...item, folder: picked.path } : item
+      )));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Random folder thất bại");
+    }
+  };
+
+  const handleRandomAll = async () => {
+    try {
+      const nextDrafts = [...drafts];
+      for (let index = 0; index < nextDrafts.length; index++) {
+        const profileId = nextDrafts[index].profileId;
+        const exclude = [...foldersUsedByOthers(profileId, nextDrafts).values()];
+        const picked = await windowInstance.api.randomFacebookPostFolder(exclude, profileId);
+        nextDrafts[index] = { ...nextDrafts[index], folder: picked.path };
+      }
+      setDrafts(nextDrafts);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Random folder thất bại");
+    }
   };
 
   const handleCopyFolder = async (folder: string) => {
@@ -144,6 +193,11 @@ const FbFolderModal = ({
     const missing = drafts.filter((item) => !item.folder.trim());
     if (missing.length) {
       toast.error("Chọn folder cho tất cả profile trong danh sách");
+      return;
+    }
+    const duplicated = drafts.find((item) => foldersUsedByOthers(item.profileId, drafts).has(normalizeFolderKey(item.folder)));
+    if (duplicated) {
+      toast.error(`Folder của profile ${duplicated.profileId} đang trùng với profile khác`);
       return;
     }
     setSaving(true);
@@ -165,10 +219,19 @@ const FbFolderModal = ({
     <Dialog open={isOpen} onClose={handleClose} className="!max-w-2xl">
       <div className="p-6">
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">Thiết lập folder Facebook</h3>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-          Mỗi profile gắn với một folder. Mapping được lưu vào file và vẫn còn sau khi mở lại app.
-        </p>
-        <div className="max-h-[420px] overflow-y-auto space-y-3">
+        <div className="flex items-start justify-between gap-3 mb-4">
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Mỗi profile gắn với một folder con trong Facebook folder root. Folder đã dùng cho profile khác sẽ không được random lại.
+          </p>
+        </div>
+        <Button
+          onClick={handleRandomAll}
+          className="shrink-0 px-3 py-2 bg-purple-500 hover:bg-purple-600 text-white text-sm"
+          disabled={saving || drafts.length === 0}
+        >
+          Random tất cả
+        </Button>
+        <div className="max-h-[420px] overflow-y-auto space-y-3 mt-2">
           {drafts.map((item) => (
             <div key={item.profileId} className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
               <div className="flex items-center justify-between gap-3">
@@ -187,6 +250,14 @@ const FbFolderModal = ({
                     disabled={saving || !item.folder}
                   >
                     <i className="fa-solid fa-copy"></i>
+                  </Button>
+                  <Button
+                    onClick={() => handleRandomFolder(item.profileId)}
+                    tooltip="Random folder từ Facebook folder root"
+                    className="px-3 py-2 bg-purple-500 hover:bg-purple-600 text-white text-sm"
+                    disabled={saving}
+                  >
+                    <i className="fa-solid fa-shuffle"></i>
                   </Button>
                   <Button
                     onClick={() => handlePickFolder(item.profileId)}

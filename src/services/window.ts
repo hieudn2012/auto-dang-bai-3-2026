@@ -221,6 +221,7 @@ type WindownInstance = typeof window & {
     }>,
     loadFacebookPostFolders: () => Promise<Record<string, string>>,
     saveFacebookPostFolders: (entries: { profileId: number; folder: string }[]) => Promise<Record<string, string>>,
+    randomFacebookPostFolder: (exclude: string[], profileId?: number) => Promise<{ name: string; path: string }>,
     prepareFacebookSchedulePost: (params: {
       ws: string;
       profileId: number;

@@ -11,6 +11,9 @@ interface GlobalConfigProps {
   quoteWorkingDir: string;
   setQuoteWorkingDir: (value: string) => void;
   onChangeQuoteWorkingDir: () => Promise<void>;
+  facebookFolderRoot: string;
+  setFacebookFolderRoot: (value: string) => void;
+  onChangeFacebookFolderRoot: () => Promise<void>;
 }
 
 const GlobalConfig = ({
@@ -22,7 +25,10 @@ const GlobalConfig = ({
   setProfileFolder,
   quoteWorkingDir,
   setQuoteWorkingDir,
-  onChangeQuoteWorkingDir
+  onChangeQuoteWorkingDir,
+  facebookFolderRoot,
+  setFacebookFolderRoot,
+  onChangeFacebookFolderRoot,
 }: GlobalConfigProps) => {
   return (
     <div className="space-y-6">
@@ -84,6 +90,27 @@ const GlobalConfig = ({
             />
             <Button
               onClick={onChangeProfileFolder}
+              className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white"
+            >
+              <i className="fas fa-folder-open"></i>
+            </Button>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+            <i className="fas fa-folder text-blue-400 mr-1"></i>
+            Facebook Folder Root
+          </label>
+          <div className="flex gap-2">
+            <Input
+              placeholder="Thư mục gốc chứa folder con cho từng profile"
+              value={facebookFolderRoot}
+              onChange={(e) => setFacebookFolderRoot(e.target.value)}
+              className="flex-1"
+            />
+            <Button
+              onClick={onChangeFacebookFolderRoot}
               className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white"
             >
               <i className="fas fa-folder-open"></i>

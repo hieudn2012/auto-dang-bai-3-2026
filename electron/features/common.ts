@@ -159,14 +159,42 @@ export const loadFacebookPostFolders = async (): Promise<Record<string, string>>
   return map;
 };
 
+const normalizeFolderKey = (folder: string) => {
+  return path.resolve(folder).replace(/[\\/]+$/, '').toLowerCase();
+};
+
 /** Upsert profile_id || folder lines and return the full map */
 export const saveFacebookPostFolders = async (entries: { profileId: number; folder: string }[]) => {
   const map = await loadFacebookPostFolders();
+  const savingIds = new Set<string>();
+
   for (const entry of entries) {
     const folder = (entry.folder || '').trim();
     const key = String(entry.profileId);
     if (!key || key === 'NaN') continue;
-    if (folder) map[key] = folder;
+    if (folder) {
+      map[key] = folder;
+      savingIds.add(key);
+    }
+  }
+
+  const usedBySaving = new Map<string, string>();
+  for (const profileId of savingIds) {
+    const folder = map[profileId];
+    if (!folder) continue;
+    const folderKey = normalizeFolderKey(folder);
+    const ownerInSave = usedBySaving.get(folderKey);
+    if (ownerInSave && ownerInSave !== profileId) {
+      throw new Error(`Folder đã được dùng cho profile ${ownerInSave}: ${folder}`);
+    }
+    usedBySaving.set(folderKey, profileId);
+
+    for (const [otherId, otherFolder] of Object.entries(map)) {
+      if (otherId === profileId || savingIds.has(otherId) || !otherFolder) continue;
+      if (normalizeFolderKey(otherFolder) === folderKey) {
+        throw new Error(`Folder đã được dùng cho profile ${otherId}: ${folder}`);
+      }
+    }
   }
 
   const file = path.join(app.getPath('userData'), FACEBOOK_POST_FOLDERS_FILE);
@@ -176,6 +204,40 @@ export const saveFacebookPostFolders = async (entries: { profileId: number; fold
 
   fs.writeFileSync(file, lines.join('\n') + (lines.length ? '\n' : ''), 'utf8');
   return map;
+};
+
+/** Pick a random child folder under facebookFolderRoot that is not in exclude. */
+export const randomFacebookPostFolder = async (exclude: string[] = [], profileId?: number) => {
+  const config = await loadMainConfig();
+  const root = (config?.facebookFolderRoot || '').trim();
+  if (!root) {
+    throw new Error('Chưa cấu hình Facebook folder root trong Cấu Hình');
+  }
+  if (!fs.existsSync(root)) {
+    throw new Error(`Facebook folder root không tồn tại: ${root}`);
+  }
+
+  const excludeSet = new Set(exclude.filter(Boolean).map(normalizeFolderKey));
+  const saved = await loadFacebookPostFolders();
+  for (const [id, folder] of Object.entries(saved)) {
+    if (profileId != null && String(profileId) === id) continue;
+    if (folder) excludeSet.add(normalizeFolderKey(folder));
+  }
+
+  const candidates = fs.readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+    .map((entry) => path.join(root, entry.name))
+    .filter((folderPath) => !excludeSet.has(normalizeFolderKey(folderPath)));
+
+  if (!candidates.length) {
+    throw new Error('Không còn folder Facebook trống để random');
+  }
+
+  const folderPath = candidates[Math.floor(Math.random() * candidates.length)];
+  return {
+    name: path.basename(folderPath),
+    path: folderPath,
+  };
 };
 
 /** Load android notes from userData/android-notes.txt (lines: index||note) */
