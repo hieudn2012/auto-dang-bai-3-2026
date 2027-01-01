@@ -89,6 +89,8 @@ export enum InvokeChannel {
   SAVE_FACEBOOK_POST_FOLDERS = 'save-facebook-post-folders',
   PREPARE_FACEBOOK_SCHEDULE_POST = 'prepare-facebook-schedule-post',
   LOAD_FACEBOOK_SCHEDULE_HISTORY = 'load-facebook-schedule-history',
+  DELETE_FACEBOOK_SCHEDULE_HISTORY_ITEM = 'delete-facebook-schedule-history-item',
+  CLEAR_FACEBOOK_SCHEDULE_HISTORY = 'clear-facebook-schedule-history',
   RANDOM_FACEBOOK_POST_FOLDER = 'random-facebook-post-folder',
 }
 

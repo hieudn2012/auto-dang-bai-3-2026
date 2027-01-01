@@ -11,7 +11,7 @@ import {
 } from "@/services/profiles";
 import { windowInstance } from "@/services/window";
 import { find, map, split } from "lodash";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "@/components/ToastContainer";
 import Input from "@/components/Input";
 import Mode from "@/components/Mode";
@@ -41,6 +41,56 @@ const folderBaseName = (folderPath: string) => {
 }
 
 const EMPTY_PROFILES: { profile_id: number; name?: string }[] = [];
+
+type FacebookScheduleHistoryItem = {
+  profileId: number;
+  scheduledAt: string;
+  status: "success" | "failed";
+  finishedAt: string;
+  note: string;
+};
+
+type FacebookScheduleRemain = {
+  remaining: number;
+  successCount: number;
+  lastScheduledAt: string;
+};
+
+const DUE_SOON_MS = 24 * 60 * 60 * 1000;
+
+const buildFacebookScheduleRemainMap = (
+  history: FacebookScheduleHistoryItem[],
+  now: number,
+): Record<string, FacebookScheduleRemain> => {
+  const futureSlots = new Map<string, Set<string>>();
+  const successSlots = new Map<string, Set<string>>();
+
+  for (const item of history) {
+    if (item.status !== "success") continue;
+    const key = String(item.profileId);
+    const scheduledAt = new Date(item.scheduledAt).getTime();
+    if (Number.isNaN(scheduledAt)) continue;
+
+    if (!successSlots.has(key)) successSlots.set(key, new Set());
+    successSlots.get(key)!.add(item.scheduledAt);
+
+    if (scheduledAt > now) {
+      if (!futureSlots.has(key)) futureSlots.set(key, new Set());
+      futureSlots.get(key)!.add(item.scheduledAt);
+    }
+  }
+
+  const result: Record<string, FacebookScheduleRemain> = {};
+  for (const [key, slots] of successSlots) {
+    const future = [...(futureSlots.get(key) || [])].sort();
+    result[key] = {
+      remaining: future.length,
+      successCount: slots.size,
+      lastScheduledAt: future[future.length - 1] || "",
+    };
+  }
+  return result;
+};
 
 type UserMap = {
   [key: string]: {
@@ -103,7 +153,24 @@ const Profiles = () => {
   const [fbFolderProfileIds, setFbFolderProfileIds] = useState<number[]>([]);
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [scheduleTargets, setScheduleTargets] = useState<{ profileId: number; ws: string }[]>([]);
+  const [fbScheduleHistory, setFbScheduleHistory] = useState<FacebookScheduleHistoryItem[]>([]);
+  const [scheduleNow, setScheduleNow] = useState(() => Date.now());
   const profiles = data?.data?.data?.data || EMPTY_PROFILES;
+  const fbScheduleRemainMap = useMemo(
+    () => buildFacebookScheduleRemainMap(fbScheduleHistory, scheduleNow),
+    [fbScheduleHistory, scheduleNow],
+  );
+
+  const loadFbScheduleHistory = useCallback(async () => {
+    if (!windowInstance.api?.loadFacebookScheduleHistory) return;
+    try {
+      const items = await windowInstance.api.loadFacebookScheduleHistory();
+      setFbScheduleHistory(items || []);
+      setScheduleNow(Date.now());
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không tải được lịch sử đặt lịch Facebook');
+    }
+  }, []);
 
   const handleRandomFolder = async (profile_id: number) => {
     const profile = profiles.find((p: any) => p.profile_id === profile_id);
@@ -483,6 +550,8 @@ const Profiles = () => {
         console.error('[facebook-schedule]', error);
         toast.error(error instanceof Error ? error.message : 'Đặt lịch đăng bài thất bại');
         break;
+      } finally {
+        await loadFbScheduleHistory();
       }
     }
   }
@@ -527,6 +596,12 @@ const Profiles = () => {
     };
     loadFbFolders();
   }, []);
+
+  useEffect(() => {
+    loadFbScheduleHistory();
+    const timer = window.setInterval(() => setScheduleNow(Date.now()), 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [loadFbScheduleHistory]);
 
   return (
     <Layout>
@@ -791,11 +866,19 @@ const Profiles = () => {
                 return (
                   <>
                     <div className="divide-y divide-gray-200 dark:divide-gray-700 text-xs">
+                      <div className="hidden lg:grid lg:grid-cols-[2fr_2fr_2fr_2fr_2fr_3fr] gap-4 px-4 py-2 text-gray-500 dark:text-gray-400 font-medium">
+                        <div>Profile</div>
+                        <div>Thông tin</div>
+                        <div>Trạng thái</div>
+                        <div>Lịch Facebook</div>
+                        <div>Message</div>
+                        <div>Thao tác</div>
+                      </div>
                       {map(allProfiles, (profile, index) => (
                         <div key={profile.profile_id} className="px-4 py-2 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
-                          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                          <div className="grid grid-cols-1 lg:grid-cols-[2fr_2fr_2fr_2fr_2fr_3fr] gap-4">
                             {/* Selection & ID */}
-                            <div className="lg:col-span-2 flex items-center gap-3">
+                            <div className="flex items-center gap-3">
                               <input
                                 type="checkbox"
                                 checked={selectedIds.includes(profile.profile_id)}
@@ -815,7 +898,7 @@ const Profiles = () => {
                             </div>
 
                             {/* Profile Info */}
-                            <div className="lg:col-span-2">
+                            <div>
                               <div className="font-medium text-gray-900 dark:text-white">{profile.name}</div>
                               <div className="text-gray-500 dark:text-gray-400">
                                 {profile.proxy_ip}:{profile.proxy_port}
@@ -828,7 +911,7 @@ const Profiles = () => {
                             </div>
 
                             {/* Status */}
-                            <div className="lg:col-span-2">
+                            <div>
                               <div className="flex items-center gap-2">
                                 {openedList?.[profile.profile_id]?.open_time ? (
                                   <div className="flex items-center text-green-600 dark:text-green-400">
@@ -858,13 +941,40 @@ const Profiles = () => {
                               )}
                             </div>
 
+                            {/* Facebook schedule remaining */}
+                            <div>
+                              {(() => {
+                                const remain = fbScheduleRemainMap[String(profile.profile_id)];
+                                const remaining = remain?.remaining || 0;
+                                const lastAt = remain?.lastScheduledAt ? new Date(remain.lastScheduledAt) : null;
+                                const dueSoon = remaining === 0 || (lastAt != null && lastAt.getTime() - scheduleNow <= DUE_SOON_MS);
+                                const title = remain
+                                  ? `Đã đặt lịch thành công ${remain.successCount} bài. Còn ${remaining} lượt trong tương lai.${lastAt ? ` Lượt cuối: ${lastAt.toLocaleString()}` : ''}`
+                                  : 'Chưa có lịch đăng Facebook';
+                                return (
+                                  <div
+                                    className={dueSoon ? 'text-amber-600 dark:text-amber-400' : 'text-indigo-600 dark:text-indigo-400'}
+                                    title={title}
+                                  >
+                                    <div className="font-medium">Còn {remaining} lượt</div>
+                                    {lastAt && (
+                                      <div className="mt-1 text-gray-500 dark:text-gray-400">
+                                        Đến {lastAt.toLocaleString()}
+                                      </div>
+                                    )}
+                                    {dueSoon && <div className="mt-1">Sắp hết hạn</div>}
+                                  </div>
+                                );
+                              })()}
+                            </div>
+
                             {/* Message */}
-                            <div className="lg:col-span-2">
+                            <div>
                               <div id={`message-${profile.profile_id}`} className="text-sm text-gray-600 dark:text-gray-300 min-h-[20px]"></div>
                             </div>
 
                             {/* Manual Actions */}
-                            <div className="lg:col-span-3">
+                            <div>
                               <div className="flex flex-wrap gap-1">
                                 <OpenProfle id={profile.profile_id} total={totalBrowsers} onOpen={() => setTotalBrowsers(prev => prev + 1)} />
                                 <Button
@@ -1099,6 +1209,7 @@ const Profiles = () => {
         profileIds={scheduleTargets.map((target) => target.profileId)}
         onClose={() => setShowScheduleModal(false)}
         onConfirm={handleConfirmSchedule}
+        onHistoryChanged={loadFbScheduleHistory}
       />
 
       <FbFolderModal

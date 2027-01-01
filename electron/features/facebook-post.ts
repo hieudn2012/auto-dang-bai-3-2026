@@ -92,12 +92,46 @@ export const loadFacebookScheduleHistory = async (): Promise<FacebookScheduleHis
   return items;
 };
 
+const historyLine = (item: FacebookScheduleHistoryItem) => {
+  const note = item.note.replace(/\r?\n/g, " ").replace(/\s+/g, " ").trim();
+  return `${item.profileId} || ${item.scheduledAt} || ${item.status} || ${item.finishedAt} || ${note}`;
+};
+
+const writeFacebookScheduleHistory = (items: FacebookScheduleHistoryItem[]) => {
+  const file = historyFilePath();
+  const content = items.map(historyLine).join("\n");
+  fs.writeFileSync(file, content ? `${content}\n` : "", "utf8");
+};
+
+const sameHistoryItem = (left: FacebookScheduleHistoryItem, right: FacebookScheduleHistoryItem) => {
+  return left.profileId === right.profileId
+    && left.scheduledAt === right.scheduledAt
+    && left.status === right.status
+    && left.finishedAt === right.finishedAt
+    && (left.note || "") === (right.note || "");
+};
+
 const appendFacebookScheduleHistory = async (item: FacebookScheduleHistoryItem) => {
   const file = historyFilePath();
-  const note = item.note.replace(/\r?\n/g, " ").replace(/\s+/g, " ").trim();
-  const line = `${item.profileId} || ${item.scheduledAt} || ${item.status} || ${item.finishedAt} || ${note}`;
-  fs.appendFileSync(file, `${line}\n`, "utf8");
+  fs.appendFileSync(file, `${historyLine(item)}\n`, "utf8");
   console.log("[facebook-schedule] history", item);
+};
+
+export const deleteFacebookScheduleHistoryItem = async (item: FacebookScheduleHistoryItem) => {
+  const items = await loadFacebookScheduleHistory();
+  const index = items.findIndex((current) => sameHistoryItem(current, item));
+  if (index < 0) return items;
+  items.splice(index, 1);
+  writeFacebookScheduleHistory(items);
+  return items;
+};
+
+export const clearFacebookScheduleHistory = async (profileIds: number[] = []) => {
+  const items = await loadFacebookScheduleHistory();
+  const selected = new Set(profileIds.map(Number));
+  const next = selected.size ? items.filter((item) => !selected.has(item.profileId)) : [];
+  writeFacebookScheduleHistory(next);
+  return next;
 };
 
 const isFacebookGraphqlUrl = (url: string) => {
@@ -158,11 +192,9 @@ const caseInsensitiveSpan = (text: string) => {
 };
 
 const formatScheduleTime = (date: Date) => {
-  const hours24 = date.getHours();
-  const period = hours24 >= 12 ? "PM" : "AM";
-  const hours12 = hours24 % 12 || 12;
+  const hours = String(date.getHours()).padStart(2, "0");
   const minutes = String(date.getMinutes()).padStart(2, "0");
-  return `${hours12}:${minutes} ${period}`;
+  return `${hours}:${minutes}`;
 };
 
 const splitCaptions = (raw: string) => {

@@ -39,7 +39,7 @@ import { changeProfileInfo, generateProfile, getProfiles } from './features/prof
 import { assignAccountsToAndroids, assignProxiesToAndroids, autoRegisterAccountsOnAndroids, closeAndroid, connectAllRunningAndroids, createPostOnAndroids, editLatestPostOnAndroids, exportAccountsFromOutput, fullSetupOnAndroids, getAndroidList, loginInstagramOnAndroids, openAndroid, openThreadsAppOnAndroids, quoteLatestPostOnAndroids, randomDeviceIdentity, randomDeviceIdentityOnAndroids, randomMuMuName, setupProxiesOnAndroids } from './features/android'
 import { checkAccountViews, getCheckViewsReport, listCheckViewsReports } from './features/check-account-views'
 import { buildVideos, scanBuildVideos } from './features/build-videos'
-import { loadFacebookScheduleHistory, prepareFacebookSchedulePost } from './features/facebook-post'
+import { clearFacebookScheduleHistory, deleteFacebookScheduleHistoryItem, loadFacebookScheduleHistory, prepareFacebookSchedulePost } from './features/facebook-post'
 // Suppress macOS text input context warnings
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
 
@@ -433,6 +433,14 @@ handle(InvokeChannel.PREPARE_FACEBOOK_SCHEDULE_POST, async (_event, params) => {
 
 handle(InvokeChannel.LOAD_FACEBOOK_SCHEDULE_HISTORY, async () => {
   return loadFacebookScheduleHistory();
+});
+
+handle(InvokeChannel.DELETE_FACEBOOK_SCHEDULE_HISTORY_ITEM, async (_event, item) => {
+  return deleteFacebookScheduleHistoryItem(item);
+});
+
+handle(InvokeChannel.CLEAR_FACEBOOK_SCHEDULE_HISTORY, async (_event, profileIds) => {
+  return clearFacebookScheduleHistory(profileIds);
 });
 
 // Quit when all windows are closed, except on macOS. There, it's common

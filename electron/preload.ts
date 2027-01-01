@@ -155,6 +155,15 @@ contextBridge.exposeInMainWorld('api', {
     layout: 1 | 2;
   }) => invoke(InvokeChannel.PREPARE_FACEBOOK_SCHEDULE_POST, params),
   loadFacebookScheduleHistory: () => invoke(InvokeChannel.LOAD_FACEBOOK_SCHEDULE_HISTORY),
+  deleteFacebookScheduleHistoryItem: (item: {
+    profileId: number;
+    scheduledAt: string;
+    status: "success" | "failed";
+    finishedAt: string;
+    note: string;
+  }) => invoke(InvokeChannel.DELETE_FACEBOOK_SCHEDULE_HISTORY_ITEM, item),
+  clearFacebookScheduleHistory: (profileIds: number[] = []) =>
+    invoke(InvokeChannel.CLEAR_FACEBOOK_SCHEDULE_HISTORY, profileIds),
 });
 
 contextBridge.exposeInMainWorld('sendToRenderer', (channel: string, data: unknown) => {

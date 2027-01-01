@@ -253,6 +253,26 @@ type WindownInstance = typeof window & {
       finishedAt: string;
       note: string;
     }[]>,
+    deleteFacebookScheduleHistoryItem: (item: {
+      profileId: number;
+      scheduledAt: string;
+      status: "success" | "failed";
+      finishedAt: string;
+      note: string;
+    }) => Promise<{
+      profileId: number;
+      scheduledAt: string;
+      status: "success" | "failed";
+      finishedAt: string;
+      note: string;
+    }[]>,
+    clearFacebookScheduleHistory: (profileIds: number[]) => Promise<{
+      profileId: number;
+      scheduledAt: string;
+      status: "success" | "failed";
+      finishedAt: string;
+      note: string;
+    }[]>,
     buildVideos: (params: BuildVideosParams) => Promise<{
       parentFolder: string
       reactionFolder: string
