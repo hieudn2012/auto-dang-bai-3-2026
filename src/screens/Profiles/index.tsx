@@ -44,6 +44,24 @@ const folderBaseName = (folderPath: string) => {
 
 const EMPTY_PROFILES: { profile_id: number; name?: string }[] = [];
 
+const PLATFORM_MODE_STORAGE_KEY = 'profilePlatformMode';
+
+type PlatformMode = 'threads' | 'facebook';
+
+const isPlatformMode = (value: unknown): value is PlatformMode => {
+  return value === 'threads' || value === 'facebook';
+};
+
+const readStoredPlatformMode = (): PlatformMode => {
+  try {
+    const stored = localStorage.getItem(PLATFORM_MODE_STORAGE_KEY);
+    if (isPlatformMode(stored)) return stored;
+  } catch {
+    // ignore storage errors
+  }
+  return 'threads';
+};
+
 type FacebookScheduleHistoryItem = {
   profileId: number;
   scheduledAt: string;
@@ -139,7 +157,10 @@ const Profiles = () => {
   const [batchSize, setBatchSize] = useState(20);
   const [reportName, setReportName] = useState('');
   const [mode, setMode] = useState<'default' | 'affiliate'>('affiliate');
+  const [platformMode, setPlatformMode] = useState<PlatformMode>(readStoredPlatformMode);
   const [lang, setLang] = useState<Lang>('en');
+  const isThreadsMode = platformMode === 'threads';
+  const isFacebookMode = platformMode === 'facebook';
   const [showProxyModal, setShowProxyModal] = useState(false);
   const [showAddProfileModal, setShowAddProfileModal] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -529,6 +550,16 @@ const Profiles = () => {
     setIsIncludeQuote(isIncludeQuote);
   }
 
+  const handlePlatformModeChange = (nextMode: PlatformMode) => {
+    setPlatformMode(nextMode);
+    try {
+      localStorage.setItem(PLATFORM_MODE_STORAGE_KEY, nextMode);
+    } catch {
+      // ignore storage errors
+    }
+    windowInstance.api?.saveMainConfig?.({ platformMode: nextMode });
+  }
+
   const openFbFolderModal = (ids: number[]) => {
     if (!ids.length) {
       toast.error('Chọn ít nhất 1 profile');
@@ -608,6 +639,14 @@ const Profiles = () => {
       if (mainConfig?.profile?.groupId) {
         setGroupId(mainConfig.profile.groupId);
       }
+      if (isPlatformMode(mainConfig?.platformMode)) {
+        setPlatformMode(mainConfig.platformMode);
+        try {
+          localStorage.setItem(PLATFORM_MODE_STORAGE_KEY, mainConfig.platformMode);
+        } catch {
+          // ignore storage errors
+        }
+      }
     };
     loadMainConfig();
   }, []);
@@ -647,13 +686,15 @@ const Profiles = () => {
                   Quản lý và điều khiển các profile tài khoản mạng xã hội
                 </p>
               </div>
-              <Button
-                onClick={() => setShowSettings(true)}
-                tooltip="Settings"
-                className="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200"
-              >
-                <i className="fas fa-cog"></i>
-              </Button>
+              {isThreadsMode && (
+                <Button
+                  onClick={() => setShowSettings(true)}
+                  tooltip="Settings"
+                  className="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200"
+                >
+                  <i className="fas fa-cog"></i>
+                </Button>
+              )}
             </div>
           </div>
 
@@ -667,6 +708,22 @@ const Profiles = () => {
                     <i className="fa-solid fa-arrows-rotate mr-2"></i>
                     Refresh
                   </Button>
+                  <div className="flex rounded-lg overflow-hidden border border-gray-300 dark:border-gray-600">
+                    <button
+                      type="button"
+                      onClick={() => handlePlatformModeChange('threads')}
+                      className={`px-3 py-2 text-sm font-medium ${isThreadsMode ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'bg-white text-gray-700 hover:bg-gray-100 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700'}`}
+                    >
+                      Threads
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handlePlatformModeChange('facebook')}
+                      className={`px-3 py-2 text-sm font-medium ${isFacebookMode ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-100 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700'}`}
+                    >
+                      Facebook
+                    </button>
+                  </div>
                   <div className="flex-1 min-w-[200px]">
                     <Group
                       value={group_id}
@@ -676,51 +733,55 @@ const Profiles = () => {
                       }}
                     />
                   </div>
-                  <div className="flex-1 min-w-[200px]">
-                    <Mode
-                      value={mode}
-                      onChange={setMode}
-                    />
-                  </div>
-                  <div className="flex-1 min-w-[200px]">
-                    <Select
-                      value={lang}
-                      onChange={(e) => setLang(e.target.value as Lang)}
-                      options={[
-                        { value: 'vi', label: 'Vietnamese' },
-                        { value: 'en', label: 'English' },
-                        { value: 'it', label: 'Italy' },
-                        { value: 'es', label: 'Tây Ban Nha' },
-                      ]}
-                    />
-                  </div>
-                  <div>
-                    <label className="flex items-center gap-2 cursor-pointer text-gray-700 dark:text-gray-300">
-                      <span>Auto</span>
-                    </label>
-                    <Switch enabled={isAuto} onChange={(enabled) => setIsAuto(enabled)} />
-                  </div>
+                  {isThreadsMode && (
+                    <>
+                      <div className="flex-1 min-w-[200px]">
+                        <Mode
+                          value={mode}
+                          onChange={setMode}
+                        />
+                      </div>
+                      <div className="flex-1 min-w-[200px]">
+                        <Select
+                          value={lang}
+                          onChange={(e) => setLang(e.target.value as Lang)}
+                          options={[
+                            { value: 'vi', label: 'Vietnamese' },
+                            { value: 'en', label: 'English' },
+                            { value: 'it', label: 'Italy' },
+                            { value: 'es', label: 'Tây Ban Nha' },
+                          ]}
+                        />
+                      </div>
+                      <div>
+                        <label className="flex items-center gap-2 cursor-pointer text-gray-700 dark:text-gray-300">
+                          <span>Auto</span>
+                        </label>
+                        <Switch enabled={isAuto} onChange={(enabled) => setIsAuto(enabled)} />
+                      </div>
 
-                  <div>
-                    <label className="flex items-center gap-2 cursor-pointer text-gray-700 dark:text-gray-300">
-                      <span>Quote</span>
-                    </label>
-                    <Switch enabled={isIncludeQuote} onChange={(enabled) => updateIsIncludeQuote(enabled)} />
-                  </div>
+                      <div>
+                        <label className="flex items-center gap-2 cursor-pointer text-gray-700 dark:text-gray-300">
+                          <span>Quote</span>
+                        </label>
+                        <Switch enabled={isIncludeQuote} onChange={(enabled) => updateIsIncludeQuote(enabled)} />
+                      </div>
 
-                  <div>
-                    <label className="flex items-center gap-2 cursor-pointer text-gray-700 dark:text-gray-300">
-                      <span>Tag</span>
-                    </label>
-                    <Switch enabled={isTag} onChange={setIsTag} />
-                  </div>
+                      <div>
+                        <label className="flex items-center gap-2 cursor-pointer text-gray-700 dark:text-gray-300">
+                          <span>Tag</span>
+                        </label>
+                        <Switch enabled={isTag} onChange={setIsTag} />
+                      </div>
 
-                  <div>
-                    <label className="flex items-center gap-2 cursor-pointer text-gray-700 dark:text-gray-300">
-                      <span>Quote Link</span>
-                    </label>
-                    <Switch enabled={enableQuoteLink} onChange={setEnableQuoteLink} />
-                  </div>
+                      <div>
+                        <label className="flex items-center gap-2 cursor-pointer text-gray-700 dark:text-gray-300">
+                          <span>Quote Link</span>
+                        </label>
+                        <Switch enabled={enableQuoteLink} onChange={setEnableQuoteLink} />
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap gap-2">
@@ -742,34 +803,38 @@ const Profiles = () => {
                     <i className="fa-solid fa-folder-open mr-1"></i>
                     Open
                   </Button>
-                  <Button onClick={() => handleBulkRandom(selectedIds, openedList)} tooltip="Random" className="px-2 py-1 bg-purple-500 hover:bg-purple-600 text-white text-sm">
-                    <i className="fa-solid fa-random mr-1"></i>
-                    Random
-                  </Button>
-                  <Button onClick={() => handleBulkPost(selectedIds, openedList)} tooltip="Post" className="px-2 py-1 bg-indigo-500 hover:bg-indigo-600 text-white text-sm" disabled={!reportName}>
-                    <i className="fa-solid fa-paper-plane mr-1"></i>
-                    Post
-                  </Button>
-                  <Button onClick={() => handleBulkQuote(selectedIds, openedList)} tooltip="Quote" className="px-2 py-1 bg-pink-500 hover:bg-pink-600 text-white text-sm" disabled={!reportName}>
-                    <i className="fa-solid fa-quote-right mr-1"></i>
-                    Quote
-                  </Button>
-                  <Button onClick={() => handleBulkEdit(selectedIds, openedList, 'post')} tooltip="Edit" className="px-2 py-1 bg-yellow-500 hover:bg-yellow-600 text-white text-sm" disabled={!reportName}>
-                    <i className="fa-solid fa-pen-to-square mr-1"></i>
-                    Edit Post
-                  </Button>
-                  <Button onClick={() => handleBulkEdit(selectedIds, openedList, 'quote')} tooltip="Edit" className="px-2 py-1 bg-purple-500 hover:bg-purple-600 text-white text-sm" disabled={!reportName}>
-                    <i className="fa-solid fa-pen-to-square mr-1"></i>
-                    Edit Quote
-                  </Button>
-                  <Button onClick={() => handleBulkSetupNewAccount(selectedIds, openedList)} tooltip="Setup New Account" className="px-2 py-1 bg-orange-500 hover:bg-orange-600 text-white text-sm">
-                    <i className="fa-solid fa-user-plus mr-1"></i>
-                    Setup
-                  </Button>
-                  <Button onClick={() => handleBulkSetupNewAccountMobile(selectedIds, openedList)} tooltip="Setup New Account Mobile" className="px-2 py-1 bg-teal-500 hover:bg-teal-600 text-white text-sm">
-                    <i className="fa-solid fa-mobile-screen mr-1"></i>
-                    Setup Mobile
-                  </Button>
+                  {isThreadsMode && (
+                    <>
+                      <Button onClick={() => handleBulkRandom(selectedIds, openedList)} tooltip="Random" className="px-2 py-1 bg-purple-500 hover:bg-purple-600 text-white text-sm">
+                        <i className="fa-solid fa-random mr-1"></i>
+                        Random
+                      </Button>
+                      <Button onClick={() => handleBulkPost(selectedIds, openedList)} tooltip="Post" className="px-2 py-1 bg-indigo-500 hover:bg-indigo-600 text-white text-sm" disabled={!reportName}>
+                        <i className="fa-solid fa-paper-plane mr-1"></i>
+                        Post
+                      </Button>
+                      <Button onClick={() => handleBulkQuote(selectedIds, openedList)} tooltip="Quote" className="px-2 py-1 bg-pink-500 hover:bg-pink-600 text-white text-sm" disabled={!reportName}>
+                        <i className="fa-solid fa-quote-right mr-1"></i>
+                        Quote
+                      </Button>
+                      <Button onClick={() => handleBulkEdit(selectedIds, openedList, 'post')} tooltip="Edit" className="px-2 py-1 bg-yellow-500 hover:bg-yellow-600 text-white text-sm" disabled={!reportName}>
+                        <i className="fa-solid fa-pen-to-square mr-1"></i>
+                        Edit Post
+                      </Button>
+                      <Button onClick={() => handleBulkEdit(selectedIds, openedList, 'quote')} tooltip="Edit" className="px-2 py-1 bg-purple-500 hover:bg-purple-600 text-white text-sm" disabled={!reportName}>
+                        <i className="fa-solid fa-pen-to-square mr-1"></i>
+                        Edit Quote
+                      </Button>
+                      <Button onClick={() => handleBulkSetupNewAccount(selectedIds, openedList)} tooltip="Setup New Account" className="px-2 py-1 bg-orange-500 hover:bg-orange-600 text-white text-sm">
+                        <i className="fa-solid fa-user-plus mr-1"></i>
+                        Setup
+                      </Button>
+                      <Button onClick={() => handleBulkSetupNewAccountMobile(selectedIds, openedList)} tooltip="Setup New Account Mobile" className="px-2 py-1 bg-teal-500 hover:bg-teal-600 text-white text-sm">
+                        <i className="fa-solid fa-mobile-screen mr-1"></i>
+                        Setup Mobile
+                      </Button>
+                    </>
+                  )}
                   <Button
                     onClick={() => setShowProxyModal(true)}
                     tooltip="Update Proxy"
@@ -792,66 +857,74 @@ const Profiles = () => {
                     <i className="fa-solid fa-xmark mr-1"></i>
                     Close
                   </Button>
-                  <Button onClick={() => handleBulkToggleDismissButton(selectedIds, openedList)} tooltip="Toggle Dismiss Button" className="px-2 py-1 bg-pink-500 hover:bg-pink-600 text-white text-sm">
-                    <i className="fa-solid fa-hand mr-1"></i>
-                    Dismiss
-                  </Button>
-                  <Button
-                    onClick={() => openFbFolderModal(selectedIds)}
-                    tooltip="Thiết lập folder Facebook"
-                    className="px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white text-sm"
-                    disabled={selectedIds.length === 0}
-                  >
-                    <i className="fa-brands fa-facebook mr-1"></i>
-                    FB Folder
-                  </Button>
-                  <Button
-                    onClick={() => openScheduleModal(selectedIds)}
-                    tooltip="Đặt lịch đăng bài"
-                    className="px-2 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-sm"
-                    disabled={selectedIds.length === 0}
-                  >
-                    <i className="fa-solid fa-clock mr-1"></i>
-                    Đặt lịch
-                  </Button>
+                  {isThreadsMode && (
+                    <Button onClick={() => handleBulkToggleDismissButton(selectedIds, openedList)} tooltip="Toggle Dismiss Button" className="px-2 py-1 bg-pink-500 hover:bg-pink-600 text-white text-sm">
+                      <i className="fa-solid fa-hand mr-1"></i>
+                      Dismiss
+                    </Button>
+                  )}
+                  {isFacebookMode && (
+                    <>
+                      <Button
+                        onClick={() => openFbFolderModal(selectedIds)}
+                        tooltip="Thiết lập folder Facebook"
+                        className="px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white text-sm"
+                        disabled={selectedIds.length === 0}
+                      >
+                        <i className="fa-brands fa-facebook mr-1"></i>
+                        FB Folder
+                      </Button>
+                      <Button
+                        onClick={() => openScheduleModal(selectedIds)}
+                        tooltip="Đặt lịch đăng bài"
+                        className="px-2 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-sm"
+                        disabled={selectedIds.length === 0}
+                      >
+                        <i className="fa-solid fa-clock mr-1"></i>
+                        Đặt lịch
+                      </Button>
+                    </>
+                  )}
                 </div>
               </div>
 
               {/* Right Controls */}
-              <div className="flex flex-wrap items-end gap-3">
-                <div className="flex gap-2">
-                  <Input
-                    type="text"
-                    value={reportName}
-                    onChange={(e) => setReportName(e.target.value)}
-                    placeholder="Report name"
-                    className="w-40"
-                  />
-                  <Select
-                    value={batchSize}
-                    onChange={(e) => setBatchSize(Number(e.target.value))}
-                    options={[
-                      { value: 1, label: '1' },
-                      { value: 2, label: '2' },
-                      { value: 3, label: '3' },
-                      { value: 5, label: '5' },
-                      { value: 10, label: '10' },
-                      { value: 20, label: '20' },
-                      { value: 30, label: '30' },
-                      { value: 50, label: '50' },
-                      { value: 100, label: '100' },
-                    ]}
-                    className="w-20"
-                  />
+              {isThreadsMode && (
+                <div className="flex flex-wrap items-end gap-3">
+                  <div className="flex gap-2">
+                    <Input
+                      type="text"
+                      value={reportName}
+                      onChange={(e) => setReportName(e.target.value)}
+                      placeholder="Report name"
+                      className="w-40"
+                    />
+                    <Select
+                      value={batchSize}
+                      onChange={(e) => setBatchSize(Number(e.target.value))}
+                      options={[
+                        { value: 1, label: '1' },
+                        { value: 2, label: '2' },
+                        { value: 3, label: '3' },
+                        { value: 5, label: '5' },
+                        { value: 10, label: '10' },
+                        { value: 20, label: '20' },
+                        { value: 30, label: '30' },
+                        { value: 50, label: '50' },
+                        { value: 100, label: '100' },
+                      ]}
+                      className="w-20"
+                    />
+                  </div>
+                  <Button
+                    onClick={handleBatch} tooltip="Batch"
+                    disabled={!reportName}
+                    className="px-3 py-2 bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white font-medium shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200">
+                    <i className="fa-solid fa-play mr-2"></i>
+                    Batch
+                  </Button>
                 </div>
-                <Button
-                  onClick={handleBatch} tooltip="Batch"
-                  disabled={!reportName}
-                  className="px-3 py-2 bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white font-medium shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200">
-                  <i className="fa-solid fa-play mr-2"></i>
-                  Batch
-                </Button>
-              </div>
+              )}
             </div>
           </div>
         </div>
@@ -884,23 +957,27 @@ const Profiles = () => {
                   <i className="fa-solid fa-list-ol mr-1"></i>
                   Select Range
                 </Button>
-                <Button
-                  onClick={() => handleLoadProfilesInfo()}
-                  className="px-3 py-1 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200"
-                >
-                  <i className="fa-solid fa-download mr-1" />
-                  Load Profiles Info
-                </Button>
-                <div>
-                  <Select
-                    value={sex}
-                    onChange={(e) => setSex(e.target.value as 'male' | 'female')}
-                    options={[
-                      { value: 'male', label: 'Male' },
-                      { value: 'female', label: 'Female' },
-                    ]}
-                  />
-                </div>
+                {isThreadsMode && (
+                  <>
+                    <Button
+                      onClick={() => handleLoadProfilesInfo()}
+                      className="px-3 py-1 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200"
+                    >
+                      <i className="fa-solid fa-download mr-1" />
+                      Load Profiles Info
+                    </Button>
+                    <div>
+                      <Select
+                        value={sex}
+                        onChange={(e) => setSex(e.target.value as 'male' | 'female')}
+                        options={[
+                          { value: 'male', label: 'Male' },
+                          { value: 'female', label: 'Female' },
+                        ]}
+                      />
+                    </div>
+                  </>
+                )}
               </div>
               <div className="text-sm text-gray-500 dark:text-gray-400">
                 Total: {data?.data?.data?.data?.length || 0} profiles
@@ -917,17 +994,17 @@ const Profiles = () => {
                 return (
                   <>
                     <div className="divide-y divide-gray-200 dark:divide-gray-700 text-xs">
-                      <div className="hidden lg:grid lg:grid-cols-[2fr_2fr_2fr_2fr_2fr_3fr] gap-4 px-4 py-2 text-gray-500 dark:text-gray-400 font-medium">
+                      <div className={`hidden lg:grid gap-4 px-4 py-2 text-gray-500 dark:text-gray-400 font-medium ${isFacebookMode ? 'lg:grid-cols-[2fr_2fr_2fr_2fr_2fr_3fr]' : 'lg:grid-cols-[2fr_2fr_2fr_2fr_3fr]'}`}>
                         <div>Profile</div>
                         <div>Thông tin</div>
                         <div>Trạng thái</div>
-                        <div>Lịch Facebook</div>
+                        {isFacebookMode && <div>Lịch Facebook</div>}
                         <div>Message</div>
                         <div>Thao tác</div>
                       </div>
                       {map(allProfiles, (profile, index) => (
                         <div key={profile.profile_id} className="px-4 py-2 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
-                          <div className="grid grid-cols-1 lg:grid-cols-[2fr_2fr_2fr_2fr_2fr_3fr] gap-4">
+                          <div className={`grid grid-cols-1 gap-4 ${isFacebookMode ? 'lg:grid-cols-[2fr_2fr_2fr_2fr_2fr_3fr]' : 'lg:grid-cols-[2fr_2fr_2fr_2fr_3fr]'}`}>
                             {/* Selection & ID */}
                             <div className="flex items-center gap-3">
                               <input
@@ -976,13 +1053,17 @@ const Profiles = () => {
                                   </div>
                                 )}
                               </div>
-                              <div className="text-gray-500 dark:text-gray-400 mt-1">
-                                {shortName(userMap?.[profile.profile_id]?.name || 'N/A')}
-                              </div>
-                              <div className="text-gray-500 dark:text-gray-400 mt-1">
-                                {shortName(userMap?.[profile.profile_id]?.quoteName || 'N/A')}
-                              </div>
-                              {fbFolders[String(profile.profile_id)] && (
+                              {isThreadsMode && (
+                                <>
+                                  <div className="text-gray-500 dark:text-gray-400 mt-1">
+                                    {shortName(userMap?.[profile.profile_id]?.name || 'N/A')}
+                                  </div>
+                                  <div className="text-gray-500 dark:text-gray-400 mt-1">
+                                    {shortName(userMap?.[profile.profile_id]?.quoteName || 'N/A')}
+                                  </div>
+                                </>
+                              )}
+                              {isFacebookMode && fbFolders[String(profile.profile_id)] && (
                                 <div
                                   className="text-blue-600 dark:text-blue-400 mt-1 truncate"
                                   title={fbFolders[String(profile.profile_id)]}
@@ -993,31 +1074,33 @@ const Profiles = () => {
                             </div>
 
                             {/* Facebook schedule remaining */}
-                            <div>
-                              {(() => {
-                                const remain = fbScheduleRemainMap[String(profile.profile_id)];
-                                const remaining = remain?.remaining || 0;
-                                const lastAt = remain?.lastScheduledAt ? new Date(remain.lastScheduledAt) : null;
-                                const dueSoon = remaining === 0 || (lastAt != null && lastAt.getTime() - scheduleNow <= DUE_SOON_MS);
-                                const title = remain
-                                  ? `Đã đặt lịch thành công ${remain.successCount} bài. Còn ${remaining} lượt trong tương lai.${lastAt ? ` Lượt cuối: ${lastAt.toLocaleString()}` : ''}`
-                                  : 'Chưa có lịch đăng Facebook';
-                                return (
-                                  <div
-                                    className={dueSoon ? 'text-amber-600 dark:text-amber-400' : 'text-indigo-600 dark:text-indigo-400'}
-                                    title={title}
-                                  >
-                                    <div className="font-medium">Còn {remaining} lượt</div>
-                                    {lastAt && (
-                                      <div className="mt-1 text-gray-500 dark:text-gray-400">
-                                        Đến {lastAt.toLocaleString()}
-                                      </div>
-                                    )}
-                                    {dueSoon && <div className="mt-1">Sắp hết hạn</div>}
-                                  </div>
-                                );
-                              })()}
-                            </div>
+                            {isFacebookMode && (
+                              <div>
+                                {(() => {
+                                  const remain = fbScheduleRemainMap[String(profile.profile_id)];
+                                  const remaining = remain?.remaining || 0;
+                                  const lastAt = remain?.lastScheduledAt ? new Date(remain.lastScheduledAt) : null;
+                                  const dueSoon = remaining === 0 || (lastAt != null && lastAt.getTime() - scheduleNow <= DUE_SOON_MS);
+                                  const title = remain
+                                    ? `Đã đặt lịch thành công ${remain.successCount} bài. Còn ${remaining} lượt trong tương lai.${lastAt ? ` Lượt cuối: ${lastAt.toLocaleString()}` : ''}`
+                                    : 'Chưa có lịch đăng Facebook';
+                                  return (
+                                    <div
+                                      className={dueSoon ? 'text-amber-600 dark:text-amber-400' : 'text-indigo-600 dark:text-indigo-400'}
+                                      title={title}
+                                    >
+                                      <div className="font-medium">Còn {remaining} lượt</div>
+                                      {lastAt && (
+                                        <div className="mt-1 text-gray-500 dark:text-gray-400">
+                                          Đến {lastAt.toLocaleString()}
+                                        </div>
+                                      )}
+                                      {dueSoon && <div className="mt-1">Sắp hết hạn</div>}
+                                    </div>
+                                  );
+                                })()}
+                              </div>
+                            )}
 
                             {/* Message */}
                             <div>
@@ -1028,21 +1111,25 @@ const Profiles = () => {
                             <div>
                               <div className="flex flex-wrap gap-1">
                                 <OpenProfle id={profile.profile_id} total={totalBrowsers} onOpen={() => setTotalBrowsers(prev => prev + 1)} />
-                                <Button
-                                  id={`random-folder-${profile.profile_id}`}
-                                  onClick={() => handleRandomFolder(profile.profile_id)}
-                                  tooltip="Random folder"
-                                  className="px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200 text-xs"
-                                >
-                                  <i className="fa-solid fa-arrow-rotate-right"></i>
-                                </Button>
-                                <Button
-                                  onClick={() => handleShowInfo(userMap?.[profile.profile_id]?.path, profile.profile_id)}
-                                  tooltip="Show info"
-                                  className="px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200 text-xs"
-                                >
-                                  <i className="fa-regular fa-eye"></i>
-                                </Button>
+                                {isThreadsMode && (
+                                  <>
+                                    <Button
+                                      id={`random-folder-${profile.profile_id}`}
+                                      onClick={() => handleRandomFolder(profile.profile_id)}
+                                      tooltip="Random folder"
+                                      className="px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200 text-xs"
+                                    >
+                                      <i className="fa-solid fa-arrow-rotate-right"></i>
+                                    </Button>
+                                    <Button
+                                      onClick={() => handleShowInfo(userMap?.[profile.profile_id]?.path, profile.profile_id)}
+                                      tooltip="Show info"
+                                      className="px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200 text-xs"
+                                    >
+                                      <i className="fa-regular fa-eye"></i>
+                                    </Button>
+                                  </>
+                                )}
                                 <Button
                                   onClick={() => handleCopyWs(openedList?.[profile.profile_id]?.ws || '')}
                                   tooltip="Copy ws"
@@ -1050,78 +1137,82 @@ const Profiles = () => {
                                 >
                                   <i className="fa-solid fa-copy"></i>
                                 </Button>
-                                <Button
-                                  id={`post-button-${profile.profile_id}`}
-                                  tooltip="Post"
-                                  onClick={() => clickPostButton(profile.profile_id, 'post', openedList, userMap)}
-                                  className="px-2 py-1 bg-blue-100 hover:bg-blue-200 text-blue-700 dark:bg-blue-900/40 dark:hover:bg-blue-900/60 dark:text-blue-300 text-xs"
-                                  disabled={!reportName || !openedList?.[profile.profile_id]?.ws}
-                                >
-                                  <i className="fa-solid fa-circle-play"></i>
-                                </Button>
-                                <Button
-                                  id={`quote-button-${profile.profile_id}`}
-                                  onClick={() => clickPostButton(profile.profile_id, 'quote', openedList, userMap)}
-                                  tooltip="Quote"
-                                  className="px-2 py-1 bg-purple-100 hover:bg-purple-200 text-purple-700 dark:bg-purple-900/40 dark:hover:bg-purple-900/60 dark:text-purple-300 text-xs"
-                                  disabled={!reportName || !openedList?.[profile.profile_id]?.ws}
-                                >
-                                  <i className="fa-solid fa-retweet"></i>
-                                </Button>
-                                <Button
-                                  onClick={() => setupNewAccount({ id: profile.profile_id, ws: openedList?.[profile.profile_id]?.ws, username: profile.name })}
-                                  tooltip="Setup new account"
-                                  id={`setup-new-account-${profile.profile_id}`}
-                                  className="px-2 py-1 bg-green-100 hover:bg-green-200 text-green-700 dark:bg-green-900/40 dark:hover:bg-green-900/60 dark:text-green-300 text-xs"
-                                >
-                                  <i className="fa-solid fa-user-plus"></i>
-                                </Button>
-                                <Button
-                                  onClick={() => setupNewAccountMobile({ id: profile.profile_id, ws: openedList?.[profile.profile_id]?.ws, username: profile.name })}
-                                  tooltip="Setup new account (mobile)"
-                                  id={`setup-new-account-mobile-${profile.profile_id}`}
-                                  className="px-2 py-1 bg-teal-100 hover:bg-teal-200 text-teal-700 dark:bg-teal-900/40 dark:hover:bg-teal-900/60 dark:text-teal-300 text-xs"
-                                  disabled={!openedList?.[profile.profile_id]?.ws}
-                                >
-                                  <i className="fa-solid fa-user-plus"></i>
-                                </Button>
-                                <Button
-                                  id={`edit-folder-${profile.profile_id}`}
-                                  tooltip="Edit folder for post"
-                                  onClick={() => clickEditLatestPostButton(profile.profile_id, openedList, userMap, 'post')}
-                                  className="px-2 py-1 bg-yellow-100 hover:bg-yellow-200 text-yellow-700 dark:bg-yellow-900/40 dark:hover:bg-yellow-900/60 dark:text-yellow-300 text-xs"
-                                >
-                                  <i className="fa-solid fa-pen-to-square"></i>
-                                </Button>
-                                <Button
-                                  id={`edit-folder-${profile.profile_id}`}
-                                  tooltip="Edit folder for quote"
-                                  onClick={() => clickEditLatestPostButton(profile.profile_id, openedList, userMap, 'quote')}
-                                  className="px-2 py-1 bg-purple-100 hover:bg-purple-200 text-purple-700 dark:bg-purple-900/40 dark:hover:bg-purple-900/60 dark:text-purple-300 text-xs"
-                                >
-                                  <i className="fa-solid fa-pen-to-square"></i>
-                                </Button>
-                                <Button
-                                  tooltip="Open profile folder"
-                                  className="px-2 py-1 bg-yellow-100 hover:bg-yellow-200 text-yellow-700 dark:bg-yellow-900/40 dark:hover:bg-yellow-900/60 dark:text-yellow-300 text-xs"
-                                  onClick={() => windowInstance.api.openProfileFolder(profile.profile_id)}
-                                >
-                                  <i className="fa-solid fa-folder-open"></i>
-                                </Button>
-                                <Button
-                                  tooltip="Generate profile"
-                                  className="px-2 py-1 bg-green-100 hover:bg-green-200 text-green-700 dark:bg-green-900/40 dark:hover:bg-green-900/60 dark:text-green-300 text-xs"
-                                  onClick={() => handleGenerateProfile(sex, profile.profile_id)}
-                                >
-                                  <i className="fa-brands fa-hubspot"></i>
-                                </Button>
-                                <Button
-                                  tooltip="Change profile info"
-                                  className="px-2 py-1 bg-blue-100 hover:bg-blue-200 text-blue-700 dark:bg-blue-900/40 dark:hover:bg-blue-900/60 dark:text-blue-300 text-xs"
-                                  onClick={() => handleChangeProfileInfo(profile.profile_id)}
-                                >
-                                  <i className="fa-regular fa-address-book"></i>
-                                </Button>
+                                {isThreadsMode && (
+                                  <>
+                                    <Button
+                                      id={`post-button-${profile.profile_id}`}
+                                      tooltip="Post"
+                                      onClick={() => clickPostButton(profile.profile_id, 'post', openedList, userMap)}
+                                      className="px-2 py-1 bg-blue-100 hover:bg-blue-200 text-blue-700 dark:bg-blue-900/40 dark:hover:bg-blue-900/60 dark:text-blue-300 text-xs"
+                                      disabled={!reportName || !openedList?.[profile.profile_id]?.ws}
+                                    >
+                                      <i className="fa-solid fa-circle-play"></i>
+                                    </Button>
+                                    <Button
+                                      id={`quote-button-${profile.profile_id}`}
+                                      onClick={() => clickPostButton(profile.profile_id, 'quote', openedList, userMap)}
+                                      tooltip="Quote"
+                                      className="px-2 py-1 bg-purple-100 hover:bg-purple-200 text-purple-700 dark:bg-purple-900/40 dark:hover:bg-purple-900/60 dark:text-purple-300 text-xs"
+                                      disabled={!reportName || !openedList?.[profile.profile_id]?.ws}
+                                    >
+                                      <i className="fa-solid fa-retweet"></i>
+                                    </Button>
+                                    <Button
+                                      onClick={() => setupNewAccount({ id: profile.profile_id, ws: openedList?.[profile.profile_id]?.ws, username: profile.name })}
+                                      tooltip="Setup new account"
+                                      id={`setup-new-account-${profile.profile_id}`}
+                                      className="px-2 py-1 bg-green-100 hover:bg-green-200 text-green-700 dark:bg-green-900/40 dark:hover:bg-green-900/60 dark:text-green-300 text-xs"
+                                    >
+                                      <i className="fa-solid fa-user-plus"></i>
+                                    </Button>
+                                    <Button
+                                      onClick={() => setupNewAccountMobile({ id: profile.profile_id, ws: openedList?.[profile.profile_id]?.ws, username: profile.name })}
+                                      tooltip="Setup new account (mobile)"
+                                      id={`setup-new-account-mobile-${profile.profile_id}`}
+                                      className="px-2 py-1 bg-teal-100 hover:bg-teal-200 text-teal-700 dark:bg-teal-900/40 dark:hover:bg-teal-900/60 dark:text-teal-300 text-xs"
+                                      disabled={!openedList?.[profile.profile_id]?.ws}
+                                    >
+                                      <i className="fa-solid fa-user-plus"></i>
+                                    </Button>
+                                    <Button
+                                      id={`edit-folder-${profile.profile_id}`}
+                                      tooltip="Edit folder for post"
+                                      onClick={() => clickEditLatestPostButton(profile.profile_id, openedList, userMap, 'post')}
+                                      className="px-2 py-1 bg-yellow-100 hover:bg-yellow-200 text-yellow-700 dark:bg-yellow-900/40 dark:hover:bg-yellow-900/60 dark:text-yellow-300 text-xs"
+                                    >
+                                      <i className="fa-solid fa-pen-to-square"></i>
+                                    </Button>
+                                    <Button
+                                      id={`edit-folder-${profile.profile_id}`}
+                                      tooltip="Edit folder for quote"
+                                      onClick={() => clickEditLatestPostButton(profile.profile_id, openedList, userMap, 'quote')}
+                                      className="px-2 py-1 bg-purple-100 hover:bg-purple-200 text-purple-700 dark:bg-purple-900/40 dark:hover:bg-purple-900/60 dark:text-purple-300 text-xs"
+                                    >
+                                      <i className="fa-solid fa-pen-to-square"></i>
+                                    </Button>
+                                    <Button
+                                      tooltip="Open profile folder"
+                                      className="px-2 py-1 bg-yellow-100 hover:bg-yellow-200 text-yellow-700 dark:bg-yellow-900/40 dark:hover:bg-yellow-900/60 dark:text-yellow-300 text-xs"
+                                      onClick={() => windowInstance.api.openProfileFolder(profile.profile_id)}
+                                    >
+                                      <i className="fa-solid fa-folder-open"></i>
+                                    </Button>
+                                    <Button
+                                      tooltip="Generate profile"
+                                      className="px-2 py-1 bg-green-100 hover:bg-green-200 text-green-700 dark:bg-green-900/40 dark:hover:bg-green-900/60 dark:text-green-300 text-xs"
+                                      onClick={() => handleGenerateProfile(sex, profile.profile_id)}
+                                    >
+                                      <i className="fa-brands fa-hubspot"></i>
+                                    </Button>
+                                    <Button
+                                      tooltip="Change profile info"
+                                      className="px-2 py-1 bg-blue-100 hover:bg-blue-200 text-blue-700 dark:bg-blue-900/40 dark:hover:bg-blue-900/60 dark:text-blue-300 text-xs"
+                                      onClick={() => handleChangeProfileInfo(profile.profile_id)}
+                                    >
+                                      <i className="fa-regular fa-address-book"></i>
+                                    </Button>
+                                  </>
+                                )}
                                 <Button
                                   tooltip="Xóa profile"
                                   className="px-2 py-1 bg-red-600 hover:bg-red-700 text-white text-xs"
@@ -1129,28 +1220,34 @@ const Profiles = () => {
                                 >
                                   <i className="fa-solid fa-user-minus"></i>
                                 </Button>
-                                <Button
-                                  tooltip="Delete latest post"
-                                  className="px-2 py-1 bg-red-100 hover:bg-red-200 text-red-700 dark:bg-red-900/40 dark:hover:bg-red-900/60 dark:text-red-300 text-xs"
-                                  onClick={() => handleDeletePost({ user_id: profile.profile_id, ws: openedList?.[profile.profile_id]?.ws, username: profile.name })}
-                                >
-                                  <i className="fa-solid fa-trash"></i>
-                                </Button>
-                                <Button
-                                  tooltip="Thiết lập folder Facebook"
-                                  className="px-2 py-1 bg-blue-100 hover:bg-blue-200 text-blue-700 dark:bg-blue-900/40 dark:hover:bg-blue-900/60 dark:text-blue-300 text-xs"
-                                  onClick={() => openFbFolderModal([profile.profile_id])}
-                                >
-                                  <i className="fa-brands fa-facebook"></i>
-                                </Button>
-                                <Button
-                                  tooltip="Đặt lịch đăng bài"
-                                  className="px-2 py-1 bg-indigo-100 hover:bg-indigo-200 text-indigo-700 dark:bg-indigo-900/40 dark:hover:bg-indigo-900/60 dark:text-indigo-300 text-xs"
-                                  onClick={() => openScheduleModal([profile.profile_id])}
-                                  disabled={!openedList?.[profile.profile_id]?.ws}
-                                >
-                                  <i className="fa-solid fa-clock"></i>
-                                </Button>
+                                {isThreadsMode && (
+                                  <Button
+                                    tooltip="Delete latest post"
+                                    className="px-2 py-1 bg-red-100 hover:bg-red-200 text-red-700 dark:bg-red-900/40 dark:hover:bg-red-900/60 dark:text-red-300 text-xs"
+                                    onClick={() => handleDeletePost({ user_id: profile.profile_id, ws: openedList?.[profile.profile_id]?.ws, username: profile.name })}
+                                  >
+                                    <i className="fa-solid fa-trash"></i>
+                                  </Button>
+                                )}
+                                {isFacebookMode && (
+                                  <>
+                                    <Button
+                                      tooltip="Thiết lập folder Facebook"
+                                      className="px-2 py-1 bg-blue-100 hover:bg-blue-200 text-blue-700 dark:bg-blue-900/40 dark:hover:bg-blue-900/60 dark:text-blue-300 text-xs"
+                                      onClick={() => openFbFolderModal([profile.profile_id])}
+                                    >
+                                      <i className="fa-brands fa-facebook"></i>
+                                    </Button>
+                                    <Button
+                                      tooltip="Đặt lịch đăng bài"
+                                      className="px-2 py-1 bg-indigo-100 hover:bg-indigo-200 text-indigo-700 dark:bg-indigo-900/40 dark:hover:bg-indigo-900/60 dark:text-indigo-300 text-xs"
+                                      onClick={() => openScheduleModal([profile.profile_id])}
+                                      disabled={!openedList?.[profile.profile_id]?.ws}
+                                    >
+                                      <i className="fa-solid fa-clock"></i>
+                                    </Button>
+                                  </>
+                                )}
                                 <Button
                                   tooltip="Copy 2FA code"
                                   className="px-2 py-1 shrink-0 bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/40 dark:hover:bg-amber-900/60 dark:text-amber-200 text-xs"

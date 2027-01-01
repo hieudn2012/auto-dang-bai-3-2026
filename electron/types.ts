@@ -129,6 +129,7 @@ export type MainConfig = {
   reactionVideosDir?: string
   facebookScheduleLayout?: 1 | 2
   facebookFolderRoot?: string
+  platformMode?: 'threads' | 'facebook'
 }
 
 export type History = {
