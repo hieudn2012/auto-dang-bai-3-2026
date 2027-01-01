@@ -120,6 +120,10 @@ export const deleteProfile = async (profileId: number) => {
   const response = await axios.post(`${BASE_URL}/api/v2/profile-delete`, {
     profile_id: profileId
   });
+  const code = response.data?.error?.code;
+  if (typeof code === "number" && code !== 0) {
+    throw new Error(response.data?.error?.message || "Xóa profile thất bại");
+  }
   return response.data;
 };
 
@@ -175,4 +179,39 @@ export const updateProfileProxyForCustomProxy = async (profileId: number, proxyI
     proxy_info: proxyInfo
   });
   return response.data;
+};
+
+export type CreateProfilePayload = {
+  site_id?: number;
+  site_url?: string;
+  name: string;
+  note?: string;
+  group_id?: number;
+  username?: string;
+  password?: string;
+  tfa_secret?: string;
+  cookie?: string;
+  proxy_config?: {
+    proxy_mode: number;
+    proxy_check_line?: string;
+    proxy_type: string;
+    proxy_ip: string;
+    proxy_port: string;
+    proxy_user?: string;
+    proxy_password?: string;
+  };
+  fingerprint_config?: {
+    language_type?: string;
+    language?: string;
+  };
+};
+
+// /api/v2/profile-create
+export const createProfile = async (payload: CreateProfilePayload) => {
+  const response = await axios.post(`${BASE_URL}/api/v2/profile-create`, payload);
+  const code = response.data?.error?.code;
+  if (code !== 0) {
+    throw new Error(response.data?.error?.message || 'Tạo profile thất bại');
+  }
+  return response.data?.data as number;
 };

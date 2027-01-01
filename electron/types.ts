@@ -92,6 +92,7 @@ export enum InvokeChannel {
   DELETE_FACEBOOK_SCHEDULE_HISTORY_ITEM = 'delete-facebook-schedule-history-item',
   CLEAR_FACEBOOK_SCHEDULE_HISTORY = 'clear-facebook-schedule-history',
   RANDOM_FACEBOOK_POST_FOLDER = 'random-facebook-post-folder',
+  CREATE_PROFILES_FROM_ACCOUNTS = 'create-profiles-from-accounts',
 }
 
 export type MainConfig = {

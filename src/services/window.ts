@@ -273,6 +273,18 @@ type WindownInstance = typeof window & {
       finishedAt: string;
       note: string;
     }[]>,
+    createProfilesFromAccounts: (params: { accountsText: string; groupId: number }) => Promise<{
+      total: number;
+      success: number;
+      failed: number;
+      results: {
+        username: string;
+        ok: boolean;
+        profileId?: number;
+        proxy?: string;
+        error?: string;
+      }[];
+    }>,
     buildVideos: (params: BuildVideosParams) => Promise<{
       parentFolder: string
       reactionFolder: string

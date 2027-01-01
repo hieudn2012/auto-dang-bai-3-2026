@@ -164,6 +164,8 @@ contextBridge.exposeInMainWorld('api', {
   }) => invoke(InvokeChannel.DELETE_FACEBOOK_SCHEDULE_HISTORY_ITEM, item),
   clearFacebookScheduleHistory: (profileIds: number[] = []) =>
     invoke(InvokeChannel.CLEAR_FACEBOOK_SCHEDULE_HISTORY, profileIds),
+  createProfilesFromAccounts: (params: { accountsText: string; groupId: number }) =>
+    invoke(InvokeChannel.CREATE_PROFILES_FROM_ACCOUNTS, params),
 });
 
 contextBridge.exposeInMainWorld('sendToRenderer', (channel: string, data: unknown) => {

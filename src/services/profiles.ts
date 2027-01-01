@@ -80,7 +80,12 @@ const clearProfileCache = (profile_id: number) => {
 
 const deleteProfile = async (profile_id: number) => {
   await clearProfileCache(profile_id);
-  return axios.post(`/api/v2/profile-delete`, { profile_id });
+  const response = await axios.post(`/api/v2/profile-delete`, { profile_id });
+  const code = response.data?.error?.code;
+  if (typeof code === "number" && code !== 0) {
+    throw new Error(response.data?.error?.message || "Xóa profile thất bại");
+  }
+  return response;
 }
 
 const closeProfile = (profile_id: number) => {

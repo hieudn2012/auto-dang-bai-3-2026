@@ -5,6 +5,7 @@ import Select from "@/components/Select";
 import TextArea from "@/components/TextArea";
 import {
   useCloseProfile,
+  useDeleteProfile,
   useGetNativeClientProfileOpenedList,
   useGetProfiles,
   useOpenProfile
@@ -21,6 +22,7 @@ import ProxyModal from "./ProxyModal";
 import ProfileSettings from "./ProfileSettings";
 import FbFolderModal from "./FbFolderModal";
 import ScheduleFacebookModal, { FacebookScheduleConfig } from "./ScheduleFacebookModal";
+import AddProfileModal from "./AddProfileModal";
 import { ReportType } from "electron/features/report";
 import { DeletePostOptions } from "electron/features/threads-delete";
 import Switch from "@/components/Switch";
@@ -128,6 +130,7 @@ const Profiles = () => {
   const [{ data: openedList, refetch: refetchOpenedList }] = useGetNativeClientProfileOpenedList();
   const { mutate: openProfile } = useOpenProfile();
   const { mutate: closeProfile } = useCloseProfile();
+  const { mutateAsync: deleteIxProfile } = useDeleteProfile();
   const [userMap, setUserMap] = useState<UserMap>({});
   const [open, setOpen] = useState(false);
   const [currentFolder, setCurrentFolder] = useState<{ cap: string, link: string, path: string, profile_id: number }>({ cap: '', link: '', path: '', profile_id: 0 });
@@ -138,6 +141,7 @@ const Profiles = () => {
   const [mode, setMode] = useState<'default' | 'affiliate'>('affiliate');
   const [lang, setLang] = useState<Lang>('en');
   const [showProxyModal, setShowProxyModal] = useState(false);
+  const [showAddProfileModal, setShowAddProfileModal] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showRangeModal, setShowRangeModal] = useState(false);
   const [rangeStart, setRangeStart] = useState('');
@@ -310,6 +314,30 @@ const Profiles = () => {
       openProfile({ id, index: 0 });
       await waitFor(3);
     }
+  }
+
+  const handleDeleteProfiles = async (ids: number[]) => {
+    if (!ids.length) {
+      toast.error('Chọn ít nhất 1 profile');
+      return;
+    }
+    if (!window.confirm(`Xóa ${ids.length} profile?`)) return;
+
+    let success = 0;
+    let failed = 0;
+    for (const profileId of ids) {
+      try {
+        await deleteIxProfile({ profile_id: profileId });
+        success += 1;
+      } catch (error) {
+        failed += 1;
+        toast.error(error instanceof Error ? error.message : `Xóa profile ${profileId} thất bại`);
+      }
+    }
+
+    setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
+    refetchProfiles();
+    if (success) toast.success(`Đã xóa ${success} profile`);
   }
 
   const handleBulkClose = async (ids: number[], openedList: any) => {
@@ -696,6 +724,20 @@ const Profiles = () => {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
+                  <Button
+                    onClick={() => {
+                      if (group_id < 1) {
+                        toast.error('Chọn group trước khi thêm profile');
+                        return;
+                      }
+                      setShowAddProfileModal(true);
+                    }}
+                    tooltip="Thêm profile"
+                    className="px-2 py-1 bg-blue-500 hover:bg-blue-600 text-white text-sm"
+                  >
+                    <i className="fa-solid fa-user-plus mr-1"></i>
+                    Thêm profile
+                  </Button>
                   <Button onClick={() => handleBulkOpenProfile(selectedIds)} tooltip="Open profile" className="px-2 py-1 bg-green-500 hover:bg-green-600 text-white text-sm">
                     <i className="fa-solid fa-folder-open mr-1"></i>
                     Open
@@ -736,6 +778,15 @@ const Profiles = () => {
                   >
                     <i className="fa-solid fa-shield-alt mr-1"></i>
                     Proxy
+                  </Button>
+                  <Button
+                    onClick={() => handleDeleteProfiles(selectedIds)}
+                    tooltip="Xóa profile"
+                    className="px-2 py-1 bg-red-600 hover:bg-red-700 text-white text-sm"
+                    disabled={selectedIds.length === 0}
+                  >
+                    <i className="fa-solid fa-user-minus mr-1"></i>
+                    Xóa profile
                   </Button>
                   <Button onClick={() => handleBulkClose(selectedIds, openedList)} tooltip="Close" className="px-2 py-1 bg-red-500 hover:bg-red-600 text-white text-sm">
                     <i className="fa-solid fa-xmark mr-1"></i>
@@ -1072,6 +1123,13 @@ const Profiles = () => {
                                   <i className="fa-regular fa-address-book"></i>
                                 </Button>
                                 <Button
+                                  tooltip="Xóa profile"
+                                  className="px-2 py-1 bg-red-600 hover:bg-red-700 text-white text-xs"
+                                  onClick={() => handleDeleteProfiles([profile.profile_id])}
+                                >
+                                  <i className="fa-solid fa-user-minus"></i>
+                                </Button>
+                                <Button
                                   tooltip="Delete latest post"
                                   className="px-2 py-1 bg-red-100 hover:bg-red-200 text-red-700 dark:bg-red-900/40 dark:hover:bg-red-900/60 dark:text-red-300 text-xs"
                                   onClick={() => handleDeletePost({ user_id: profile.profile_id, ws: openedList?.[profile.profile_id]?.ws, username: profile.name })}
@@ -1219,6 +1277,13 @@ const Profiles = () => {
         profiles={profiles}
         fbFolders={fbFolders}
         onSaved={handleFbFoldersSaved}
+      />
+
+      <AddProfileModal
+        isOpen={showAddProfileModal}
+        groupId={group_id}
+        onClose={() => setShowAddProfileModal(false)}
+        onSuccess={() => refetchProfiles()}
       />
 
       <ProxyModal

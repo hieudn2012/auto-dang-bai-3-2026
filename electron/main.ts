@@ -40,6 +40,7 @@ import { assignAccountsToAndroids, assignProxiesToAndroids, autoRegisterAccounts
 import { checkAccountViews, getCheckViewsReport, listCheckViewsReports } from './features/check-account-views'
 import { buildVideos, scanBuildVideos } from './features/build-videos'
 import { clearFacebookScheduleHistory, deleteFacebookScheduleHistoryItem, loadFacebookScheduleHistory, prepareFacebookSchedulePost } from './features/facebook-post'
+import { createProfilesFromAccounts } from './features/create-profiles'
 // Suppress macOS text input context warnings
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
 
@@ -441,6 +442,10 @@ handle(InvokeChannel.DELETE_FACEBOOK_SCHEDULE_HISTORY_ITEM, async (_event, item)
 
 handle(InvokeChannel.CLEAR_FACEBOOK_SCHEDULE_HISTORY, async (_event, profileIds) => {
   return clearFacebookScheduleHistory(profileIds);
+});
+
+handle(InvokeChannel.CREATE_PROFILES_FROM_ACCOUNTS, async (_event, params) => {
+  return createProfilesFromAccounts(params);
 });
 
 // Quit when all windows are closed, except on macOS. There, it's common
